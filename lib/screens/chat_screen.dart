@@ -1036,11 +1036,30 @@ class _MessageBubble extends StatelessWidget {
                             child: child,
                           ),
                         ),
-                        child: Icon(
-                          _statusIcon(message.status),
+                        child: GestureDetector(
                           key: ValueKey(message.status),
-                          size: 14,
-                          color: scheme.onSurface.withValues(alpha: 0.6),
+                          behavior: HitTestBehavior.opaque,
+                          // Tap the error icon of a text message to send it
+                          // again. Files still have to be re-sent manually.
+                          onTap: message.status ==
+                                      MessageDeliveryStatus.failed &&
+                                  message.attachment == null
+                              ? () => ChatService.instance.retryMessage(message.id)
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              _statusIcon(message.status),
+                              size: message.status ==
+                                      MessageDeliveryStatus.failed
+                                  ? 16
+                                  : 14,
+                              color: message.status ==
+                                      MessageDeliveryStatus.failed
+                                  ? scheme.error
+                                  : scheme.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
                         ),
                       ),
                     ],

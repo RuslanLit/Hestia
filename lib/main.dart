@@ -160,6 +160,10 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_drainPendingPushActions());
+      // The connection may have dropped while the app was in the background.
+      if (_ready) {
+        unawaited(_chat.ensureConnected());
+      }
     }
   }
 

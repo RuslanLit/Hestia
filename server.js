@@ -1284,6 +1284,13 @@ function cleanupQueuedMessages(queue) {
 }
 
 function queueOfflineMessage(toUserId, payload) {
+  // A client re-sending a message after a lost confirmation uses the same id;
+  // keep a single queued copy.
+  if (payload?.id && data.queuedMessages.some(
+    (item) => item.id === payload.id && item.toUserId === toUserId,
+  )) {
+    return { ok: true, duplicate: true };
+  }
   const cleanup = cleanupQueuedMessages(data.queuedMessages);
   data.queuedMessages = cleanup.queue;
   if (cleanup.removed > 0) {

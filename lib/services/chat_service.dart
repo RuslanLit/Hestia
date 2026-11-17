@@ -214,6 +214,12 @@ class ChatService extends ChangeNotifier {
   bool _socketFailureReported = false;
   bool _pushSyncInFlight = false;
   DateTime? _lastPushSyncAt;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  // Auto-resend attempts per outgoing message id (this app session only).
+  final Map<String, int> _resendAttempts = {};
+  static const _maxAutoResendAttempts = 3;
+  static const _resendMaxAge = Duration(days: 3);
 
   Future<void> init() async {
     FirebasePushService.instance.onTokenRefresh = (token) {
@@ -327,12 +333,74 @@ class ChatService extends ChangeNotifier {
       await _authCompleter!.future;
       await requestUsers();
     } catch (error) {
-      await StorageService.instance.clearProfile();
-      profile = null;
-      notifyListeners();
-      _recordError(error.toString());
-      onError?.call(error.toString());
+      final message = error.toString();
+      if (_isFatalAuthError(message)) {
+        // The server rejected the saved session: the user has to log in again.
+        await StorageService.instance.clearProfile();
+        profile = null;
+        notifyListeners();
+        _recordError(message);
+        onError?.call(message);
+        return;
+      }
+      // Server unreachable, timeout, rate limit and similar: keep the account
+      // and local data, and try again in the background.
+      if (_connectionStatus == ServerConnectionStatus.authError) {
+        _setConnectionStatus(ServerConnectionStatus.serverError);
+      }
+      _scheduleReconnect();
     }
+  }
+
+  bool _isFatalAuthError(String message) =>
+      message.contains('Saved session expired') ||
+      message.contains('Account unavailable');
+
+  /// Reconnects right away if the app has an account but no live connection.
+  /// Called when the app returns to the foreground.
+  Future<void> ensureConnected() async {
+    if (profile == null ||
+        _isConnected ||
+        _connectionStatus == ServerConnectionStatus.connecting) {
+      return;
+    }
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
+    await reconnect();
+  }
+
+  void _scheduleReconnect() {
+    if (profile == null ||
+        _isConnected ||
+        _connectionStatus == ServerConnectionStatus.authError ||
+        (_reconnectTimer?.isActive ?? false)) {
+      return;
+    }
+    const delaysSeconds = [2, 5, 10, 20, 30, 60];
+    final index = _reconnectAttempt < delaysSeconds.length
+        ? _reconnectAttempt
+        : delaysSeconds.length - 1;
+    final delay = Duration(seconds: delaysSeconds[index]);
+    _reconnectAttempt += 1;
+    _logConnection(
+      'reconnect scheduled in ${delay.inSeconds}s attempt=$_reconnectAttempt',
+    );
+    _reconnectTimer = Timer(delay, () {
+      _reconnectTimer = null;
+      if (profile == null ||
+          _isConnected ||
+          _connectionStatus == ServerConnectionStatus.connecting) {
+        return;
+      }
+      unawaited(reconnect());
+    });
+  }
+
+  void _cancelReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
   }
 
   Future<void> reconnect() async {
@@ -544,6 +612,7 @@ class ChatService extends ChangeNotifier {
     _send({'type': 'logout'});
     await StorageService.instance.clearProfile();
     profile = null;
+    _cancelReconnect();
     disconnect();
     notifyListeners();
   }
@@ -1143,10 +1212,15 @@ class ChatService extends ChangeNotifier {
       },
       onDone: () {
         _logConnection('disconnected');
+        if (!identical(_channel, channel)) {
+          // We closed or replaced this socket ourselves.
+          return;
+        }
         if (_connectionStatus != ServerConnectionStatus.authError &&
             _connectionStatus != ServerConnectionStatus.serverError) {
           _setConnectionStatus(ServerConnectionStatus.disconnected);
         }
+        _scheduleReconnect();
       },
       onError: _handleSocketError,
     );
@@ -1185,20 +1259,21 @@ class ChatService extends ChangeNotifier {
 
   void _handleSocketError(Object error) {
     _setConnectionStatus(ServerConnectionStatus.serverError);
-    if (_socketFailureReported) {
-      return;
-    }
-    _socketFailureReported = true;
     final message = 'Could not connect to ${AppConfig.host}';
-    _recordError(message);
     if (_authCompleter != null && !_authCompleter!.isCompleted) {
       _authCompleter!.completeError(message);
       _authCompleter = null;
     }
-    onError?.call(message);
+    // Show the error once, not on every background reconnect attempt.
+    if (!_socketFailureReported && _reconnectAttempt == 0) {
+      _socketFailureReported = true;
+      _recordError(message);
+      onError?.call(message);
+    }
     if (kDebugMode) {
       debugPrint('[ChatService] WebSocket error: $error');
     }
+    _scheduleReconnect();
   }
 
   void _handleQueuedSignalError(Object error, StackTrace stackTrace) {
@@ -1270,6 +1345,7 @@ class ChatService extends ChangeNotifier {
           publicKey: json['publicKey'] as String?,
         );
         await _activateProfile(user);
+        _cancelReconnect();
         _setConnectionStatus(ServerConnectionStatus.connected);
         _logConnection('auth_ok received userId=${_shortId(user.userId)}');
         if (_authCompleter != null && !_authCompleter!.isCompleted) {
@@ -1311,6 +1387,9 @@ class ChatService extends ChangeNotifier {
         );
         await LocalDataService.instance.saveContacts(_contacts);
         notifyListeners();
+        if (_isConnected) {
+          unawaited(_resendPendingMessages());
+        }
         break;
       case 'contact_requests':
         final knownRequestIds =
@@ -1371,6 +1450,7 @@ class ChatService extends ChangeNotifier {
       case 'session_revoked':
         await StorageService.instance.clearProfile();
         profile = null;
+        _cancelReconnect();
         disconnect();
         _recordError('This session was revoked.');
         onError?.call('This session was revoked.');
@@ -1770,6 +1850,115 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
       return;
     }
+  }
+
+  /// Sends a text message that is stuck in "sending" or "failed" again, with
+  /// the same id. The server and the recipient de-duplicate by id, so a
+  /// message that did arrive the first time is not shown twice.
+  Future<bool> retryMessage(String messageId) async {
+    ChatMessage? message;
+    String? peerNickname;
+    for (final conversation in _conversations.values) {
+      for (final item in conversation.messages) {
+        if (item.id == messageId) {
+          message = item;
+          peerNickname = conversation.peerNickname;
+          break;
+        }
+      }
+      if (message != null) {
+        break;
+      }
+    }
+    if (message == null ||
+        !message.isMe ||
+        message.attachment != null ||
+        message.text.isEmpty ||
+        (message.status != MessageDeliveryStatus.sending &&
+            message.status != MessageDeliveryStatus.failed)) {
+      return false;
+    }
+    if (!_isConnected) {
+      unawaited(ensureConnected());
+      return false;
+    }
+
+    String? peerPublicKey;
+    try {
+      peerPublicKey =
+          _requiredPeerPublicKey(message.peerUserId, peerNickname ?? '');
+    } catch (error) {
+      DiagnosticService.instance.log(
+        'resend skipped id=${_shortId(messageId)} reason=$error',
+      );
+    }
+    if (peerPublicKey == null) {
+      return false;
+    }
+    final encryptedText = await CryptoService.instance.encryptText(
+      plaintext: _encodeTextPayload(message.text, _storedMessageMetadata(message)),
+      recipientPublicKeyBase64: peerPublicKey,
+    );
+    await _markMessageStatus(messageId, MessageDeliveryStatus.sending);
+    _send({
+      'type': 'message',
+      'id': message.id,
+      'toUserId': message.peerUserId,
+      'recipientPublicKey': peerPublicKey,
+      'text': encryptedText,
+    });
+    _scheduleSendTimeout(message.id);
+    DiagnosticService.instance.log('resend id=${_shortId(messageId)}');
+    return true;
+  }
+
+  Future<void> _resendPendingMessages() async {
+    final cutoff = DateTime.now().subtract(_resendMaxAge);
+    final pending = <String>[];
+    for (final conversation in _conversations.values) {
+      for (final message in conversation.messages) {
+        if (message.isMe &&
+            message.attachment == null &&
+            (message.status == MessageDeliveryStatus.sending ||
+                message.status == MessageDeliveryStatus.failed) &&
+            message.timestamp.isAfter(cutoff) &&
+            (_resendAttempts[message.id] ?? 0) < _maxAutoResendAttempts) {
+          pending.add(message.id);
+        }
+      }
+    }
+    for (final id in pending) {
+      if (!_isConnected) {
+        return;
+      }
+      _resendAttempts[id] = (_resendAttempts[id] ?? 0) + 1;
+      await retryMessage(id);
+    }
+  }
+
+  /// Rebuilds reply/forward metadata from a stored message so a resent
+  /// message looks exactly like the original.
+  Map<String, dynamic> _storedMessageMetadata(ChatMessage message) {
+    final metadata = <String, dynamic>{};
+    if (message.replyToMessageId != null) {
+      metadata.addAll({
+        'replyToMessageId': message.replyToMessageId,
+        'replyToSenderId': message.replyToSenderId,
+        'replyToSenderName': message.replyToSenderName,
+        'replyPreviewText': message.replyPreviewText,
+        if (message.replyPreviewType != null)
+          'replyPreviewType': message.replyPreviewType!.name,
+      });
+    }
+    if (message.isForwarded) {
+      metadata.addAll({
+        'isForwarded': true,
+        'forwardedFromSenderId': message.forwardedFromSenderId,
+        'forwardedFromSenderName': message.forwardedFromSenderName,
+        'forwardedFromMessageId': message.forwardedFromMessageId,
+      });
+    }
+    return metadata;
   }
 
   void _scheduleSendTimeout(String messageId) {
