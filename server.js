@@ -55,6 +55,18 @@ const HARD_ATTACHMENT_MAX_BYTES = Number(
   process.env.HARD_ATTACHMENT_MAX_BYTES || 200 * MB,
 );
 const MAX_WS_MESSAGE_BYTES = Number(process.env.MAX_WS_MESSAGE_BYTES || 768 * 1024);
+// Attachments normally go through HTTP blob upload (streamed to disk). The
+// WebSocket only carries inline attachments as a fallback, so its frame limit
+// is kept small: the ws library buffers a whole frame in RAM before we see it.
+const WS_INLINE_ATTACHMENT_MAX_BYTES = Number(
+  process.env.WS_INLINE_ATTACHMENT_MAX_BYTES || 4 * MB,
+);
+const WS_MAX_PAYLOAD_BYTES = Math.max(MAX_WS_MESSAGE_BYTES, WS_INLINE_ATTACHMENT_MAX_BYTES);
+// Before login a client may only send small auth/register messages.
+const WS_PREAUTH_MAX_BYTES = Number(process.env.WS_PREAUTH_MAX_BYTES || 64 * 1024);
+// Server-side heartbeat: detects dead connections (phone lost network) and
+// keeps NAT mappings alive. 0 disables it.
+const WS_PING_INTERVAL_MS = Number(process.env.WS_PING_INTERVAL_MS || 30 * 1000);
 const MAX_TEXT_BYTES = Number(process.env.MAX_TEXT_BYTES || 64 * 1024);
 const MAX_CALL_SDP_BYTES = Number(process.env.MAX_CALL_SDP_BYTES || 128 * 1024);
 const MAX_CALL_ICE_BYTES = Number(process.env.MAX_CALL_ICE_BYTES || 8 * 1024);
@@ -3004,7 +3016,7 @@ server.on('request', async (req, res) => {
 });
 const wss = new WebSocket.Server({
   noServer: true,
-  maxPayload: Math.max(MAX_WS_MESSAGE_BYTES, Math.ceil(HARD_ATTACHMENT_MAX_BYTES * 3.5)),
+  maxPayload: WS_MAX_PAYLOAD_BYTES,
 });
 
 server.on('upgrade', (req, socket, head) => {
@@ -3020,8 +3032,20 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  // Without an 'error' listener any malformed or oversized frame from a client
+  // throws an unhandled 'error' event and crashes the whole server process.
+  // The ws library closes the socket itself; we only log it.
+  ws.on('error', (error) => {
+    logDebug(`[debug] websocket error user=${ws.userId || 'unauthenticated'}: ${error.message}`);
+  });
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
   ws.on('message', (raw) => {
-    if (raw.length > Math.ceil(HARD_ATTACHMENT_MAX_BYTES * 3.5)) {
+    ws.isAlive = true;
+    if (raw.length > WS_MAX_PAYLOAD_BYTES ||
+        (!ws.userId && raw.length > WS_PREAUTH_MAX_BYTES)) {
       return ws.close(1009, 'Message too large');
     }
     let msg;
@@ -3170,7 +3194,32 @@ server.listen(PORT, () => {
 
 setInterval(runQueueMaintenance, QUEUE_CLEANUP_INTERVAL_MS).unref();
 
+let heartbeatTimer = null;
+if (WS_PING_INTERVAL_MS > 0) {
+  heartbeatTimer = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.isAlive === false) {
+        // No pong since the previous round: the peer is gone. terminate()
+        // fires 'close', which runs the normal presence/cleanup path.
+        ws.terminate();
+        continue;
+      }
+      ws.isAlive = false;
+      try {
+        ws.ping();
+      } catch {
+        ws.terminate();
+      }
+    }
+  }, WS_PING_INTERVAL_MS);
+  heartbeatTimer.unref();
+}
+
 function shutdown() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
   if (saveTimer || saveQueued) {
     if (saveTimer) {
       clearTimeout(saveTimer);

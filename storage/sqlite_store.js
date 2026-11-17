@@ -196,7 +196,7 @@ class SQLiteStore {
         lastSeenAt: row.lastSeenAt || undefined,
       });
     }
-    return {
+    const data = {
       users,
       queuedMessages: this.db.prepare('SELECT * FROM queued_messages ORDER BY queuedAt').all()
         .map((row) => ({
@@ -257,189 +257,293 @@ class SQLiteStore {
           createdAt: row.createdAt,
         })),
     };
+    // Remember what is on disk so the next saveData() only writes changes.
+    this._snapshot = this.buildRows(data);
+    return data;
   }
 
-  saveData(data) {
-    const tx = this.db.transaction(() => {
-      this.db.exec(`
-        DELETE FROM push_tokens;
-        DELETE FROM retention_events;
-        DELETE FROM blobs;
-        DELETE FROM queued_messages;
-        DELETE FROM blocks;
-        DELETE FROM contact_requests;
-        DELETE FROM contacts;
-        DELETE FROM sessions;
-        DELETE FROM users;
-      `);
+  // Builds the full row set for every table from the in-memory data object.
+  // Rows are deterministic: missing timestamps/ids are written back into the
+  // data object once, so unchanged records always serialize identically.
+  buildRows(data) {
+    const now = new Date().toISOString();
+    const tables = {
+      users: new Map(),
+      sessions: new Map(),
+      push_tokens: new Map(),
+      contacts: new Map(),
+      contact_requests: new Map(),
+      blocks: new Map(),
+      queued_messages: new Map(),
+      blobs: new Map(),
+      retention_events: new Map(),
+    };
 
-      const insertUser = this.db.prepare(`
+    for (const user of data.users || []) {
+      if (!user.createdAt) user.createdAt = now;
+      if (!user.updatedAt) user.updatedAt = user.createdAt;
+      tables.users.set(user.id, [
+        user.id,
+        user.nickname,
+        user.passwordHash || null,
+        user.token || null,
+        user.publicKey || null,
+        boolToInt(user.allowUserDiscovery, true),
+        boolToInt(user.disabled, false),
+        jsonString(user.retentionState, {}),
+        user.createdAt,
+        user.updatedAt,
+      ]);
+      for (const session of user.sessions || []) {
+        if (!session.createdAt) session.createdAt = now;
+        tables.sessions.set(session.id, [
+          session.id,
+          user.id,
+          session.deviceId || '',
+          session.deviceName || '',
+          session.platform || '',
+          session.token,
+          session.appVersion || null,
+          session.pushProvider || null,
+          session.pushToken || null,
+          session.pushTokenUpdatedAt || null,
+          session.createdAt,
+          session.lastActiveAt || null,
+          session.lastSeenAt || null,
+        ]);
+        if (session.pushToken) {
+          const id = `${user.id}:${session.pushToken}`;
+          tables.push_tokens.set(id, [
+            id,
+            user.id,
+            session.id,
+            session.platform || '',
+            session.pushToken,
+            session.pushTokenUpdatedAt || session.createdAt,
+            session.lastSeenAt || session.lastActiveAt || session.createdAt,
+          ]);
+        }
+      }
+    }
+
+    for (const contact of data.contacts || []) {
+      const id = contact.id || `${contact.userId}:${contact.peerUserId}`;
+      tables.contacts.set(id, [
+        id,
+        contact.userId,
+        contact.peerUserId,
+        contact.username || '',
+        contact.status || 'active',
+        contact.createdAt || null,
+      ]);
+    }
+
+    for (const request of data.contactRequests || []) {
+      tables.contact_requests.set(request.id, [
+        request.id,
+        request.fromUserId,
+        request.toUserId,
+        request.fromUsername || '',
+        request.status || 'pending',
+        request.createdAt || null,
+      ]);
+    }
+
+    for (const block of data.blocks || []) {
+      const id = block.id || `${block.userId}:${block.blockedUserId}`;
+      tables.blocks.set(id, [
+        id,
+        block.userId,
+        block.blockedUserId,
+        block.createdAt || null,
+      ]);
+    }
+
+    for (const item of data.queuedMessages || []) {
+      tables.queued_messages.set(item.id, [
+        item.id,
+        item.toUserId,
+        item.payload?.fromUserId || item.fromUserId || null,
+        jsonString(item.payload, {}),
+        jsonString(item.attachmentRef, null),
+        Number(item.payloadBytes || 0),
+        Number(item.attachmentBytes || 0),
+        Number(item.queuedAt || 0),
+        Number(item.expiresAt || 0),
+      ]);
+    }
+
+    for (const blob of data.blobs || []) {
+      tables.blobs.set(blob.blobId, [
+        blob.blobId,
+        blob.senderUserId,
+        blob.recipientUserId,
+        blob.messageId || null,
+        blob.name || '',
+        blob.mimeType || '',
+        Number(blob.sizeBytes || 0),
+        blob.fileName || null,
+        blob.filePath || null,
+        Number(blob.createdAt || 0),
+        Number(blob.expiresAt || 0),
+      ]);
+    }
+
+    for (const event of data.retentionEvents || []) {
+      if (!event.id) event.id = uuidv4();
+      if (!event.createdAt) event.createdAt = now;
+      tables.retention_events.set(event.id, [
+        event.id,
+        event.userId || '',
+        event.event || '',
+        jsonString(event.metadata, {}),
+        event.createdAt,
+      ]);
+    }
+
+    // Serialize each row once so the diff below is a cheap string compare.
+    const serialized = {};
+    for (const [table, rows] of Object.entries(tables)) {
+      const map = new Map();
+      for (const [key, values] of rows) {
+        map.set(key, { values, json: JSON.stringify(values) });
+      }
+      serialized[table] = map;
+    }
+    return serialized;
+  }
+
+  statements() {
+    if (this._statements) {
+      return this._statements;
+    }
+    const upsert = {
+      // users is a parent table (sessions reference it with ON DELETE CASCADE),
+      // so it must be updated in place: INSERT OR REPLACE would delete the row
+      // first and could take its sessions with it.
+      users: this.db.prepare(`
         INSERT INTO users (
           id, nickname, passwordHash, token, publicKey, allowUserDiscovery,
           disabled, retentionState, createdAt, updatedAt
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      const insertSession = this.db.prepare(`
-        INSERT INTO sessions (
+        ON CONFLICT(id) DO UPDATE SET
+          nickname = excluded.nickname,
+          passwordHash = excluded.passwordHash,
+          token = excluded.token,
+          publicKey = excluded.publicKey,
+          allowUserDiscovery = excluded.allowUserDiscovery,
+          disabled = excluded.disabled,
+          retentionState = excluded.retentionState,
+          createdAt = excluded.createdAt,
+          updatedAt = excluded.updatedAt
+      `),
+      sessions: this.db.prepare(`
+        INSERT OR REPLACE INTO sessions (
           id, userId, deviceId, deviceName, platform, token, appVersion,
           pushProvider, pushToken, pushTokenUpdatedAt, createdAt, lastActiveAt,
           lastSeenAt
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      const insertPushToken = this.db.prepare(`
+      `),
+      push_tokens: this.db.prepare(`
         INSERT OR REPLACE INTO push_tokens (
           id, userId, sessionId, platform, token, createdAt, lastSeenAt
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
-      `);
-
-      for (const user of data.users || []) {
-        const now = new Date().toISOString();
-        insertUser.run(
-          user.id,
-          user.nickname,
-          user.passwordHash || null,
-          user.token || null,
-          user.publicKey || null,
-          boolToInt(user.allowUserDiscovery, true),
-          boolToInt(user.disabled, false),
-          jsonString(user.retentionState, {}),
-          user.createdAt || now,
-          user.updatedAt || now,
-        );
-        for (const session of user.sessions || []) {
-          insertSession.run(
-            session.id,
-            user.id,
-            session.deviceId || '',
-            session.deviceName || '',
-            session.platform || '',
-            session.token,
-            session.appVersion || null,
-            session.pushProvider || null,
-            session.pushToken || null,
-            session.pushTokenUpdatedAt || null,
-            session.createdAt || now,
-            session.lastActiveAt || null,
-            session.lastSeenAt || null,
-          );
-          if (session.pushToken) {
-            insertPushToken.run(
-              `${user.id}:${session.pushToken}`,
-              user.id,
-              session.id,
-              session.platform || '',
-              session.pushToken,
-              session.pushTokenUpdatedAt || session.createdAt || now,
-              session.lastSeenAt || session.lastActiveAt || now,
-            );
-          }
-        }
-      }
-
-      const insertContact = this.db.prepare(`
+      `),
+      contacts: this.db.prepare(`
         INSERT OR REPLACE INTO contacts (
           id, userId, peerUserId, username, status, createdAt
         ) VALUES (?, ?, ?, ?, ?, ?)
-      `);
-      for (const contact of data.contacts || []) {
-        insertContact.run(
-          contact.id || `${contact.userId}:${contact.peerUserId}`,
-          contact.userId,
-          contact.peerUserId,
-          contact.username || '',
-          contact.status || 'active',
-          contact.createdAt || null,
-        );
-      }
-
-      const insertRequest = this.db.prepare(`
-        INSERT INTO contact_requests (
+      `),
+      contact_requests: this.db.prepare(`
+        INSERT OR REPLACE INTO contact_requests (
           id, fromUserId, toUserId, fromUsername, status, createdAt
         ) VALUES (?, ?, ?, ?, ?, ?)
-      `);
-      for (const request of data.contactRequests || []) {
-        insertRequest.run(
-          request.id,
-          request.fromUserId,
-          request.toUserId,
-          request.fromUsername || '',
-          request.status || 'pending',
-          request.createdAt || null,
-        );
-      }
-
-      const insertBlock = this.db.prepare(`
+      `),
+      blocks: this.db.prepare(`
         INSERT OR REPLACE INTO blocks (
           id, userId, blockedUserId, createdAt
         ) VALUES (?, ?, ?, ?)
-      `);
-      for (const block of data.blocks || []) {
-        insertBlock.run(
-          block.id || `${block.userId}:${block.blockedUserId}`,
-          block.userId,
-          block.blockedUserId,
-          block.createdAt || null,
-        );
-      }
-
-      const insertQueued = this.db.prepare(`
-        INSERT INTO queued_messages (
+      `),
+      queued_messages: this.db.prepare(`
+        INSERT OR REPLACE INTO queued_messages (
           id, toUserId, fromUserId, payload, attachmentRef, payloadBytes,
           attachmentBytes, queuedAt, expiresAt
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      for (const item of data.queuedMessages || []) {
-        insertQueued.run(
-          item.id,
-          item.toUserId,
-          item.payload?.fromUserId || item.fromUserId || null,
-          jsonString(item.payload, {}),
-          jsonString(item.attachmentRef, null),
-          Number(item.payloadBytes || 0),
-          Number(item.attachmentBytes || 0),
-          Number(item.queuedAt || 0),
-          Number(item.expiresAt || 0),
-        );
-      }
-
-      const insertBlob = this.db.prepare(`
-        INSERT INTO blobs (
+      `),
+      blobs: this.db.prepare(`
+        INSERT OR REPLACE INTO blobs (
           blobId, senderUserId, recipientUserId, messageId, name, mimeType,
           sizeBytes, fileName, filePath, createdAt, expiresAt
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      for (const blob of data.blobs || []) {
-        insertBlob.run(
-          blob.blobId,
-          blob.senderUserId,
-          blob.recipientUserId,
-          blob.messageId || null,
-          blob.name || '',
-          blob.mimeType || '',
-          Number(blob.sizeBytes || 0),
-          blob.fileName || null,
-          blob.filePath || null,
-          Number(blob.createdAt || 0),
-          Number(blob.expiresAt || 0),
-        );
-      }
-
-      const insertRetention = this.db.prepare(`
-        INSERT INTO retention_events (
+      `),
+      retention_events: this.db.prepare(`
+        INSERT OR REPLACE INTO retention_events (
           id, userId, event, metadata, createdAt
         ) VALUES (?, ?, ?, ?, ?)
-      `);
-      for (const event of data.retentionEvents || []) {
-        insertRetention.run(
-          event.id || uuidv4(),
-          event.userId || '',
-          event.event || '',
-          jsonString(event.metadata, {}),
-          event.createdAt || new Date().toISOString(),
-        );
+      `),
+    };
+    const primaryKey = { blobs: 'blobId' };
+    const remove = {};
+    for (const table of Object.keys(upsert)) {
+      remove[table] = this.db.prepare(
+        `DELETE FROM ${table} WHERE ${primaryKey[table] || 'id'} = ?`,
+      );
+    }
+    this._statements = { upsert, remove };
+    return this._statements;
+  }
+
+  // Writes only the rows that changed since the previous save. The first call
+  // after start-up (no snapshot yet) rewrites everything once, exactly like
+  // the old implementation, so an existing database is brought in sync.
+  saveData(data) {
+    const next = this.buildRows(data);
+    const previous = this._snapshot;
+    const { upsert, remove } = this.statements();
+    // Parents before children on insert, children before parents on delete.
+    const order = [
+      'users', 'sessions', 'push_tokens', 'contacts', 'contact_requests',
+      'blocks', 'queued_messages', 'blobs', 'retention_events',
+    ];
+    let written = 0;
+    let deleted = 0;
+
+    const tx = this.db.transaction(() => {
+      if (!previous) {
+        this.db.exec(`
+          DELETE FROM push_tokens;
+          DELETE FROM retention_events;
+          DELETE FROM blobs;
+          DELETE FROM queued_messages;
+          DELETE FROM blocks;
+          DELETE FROM contact_requests;
+          DELETE FROM contacts;
+          DELETE FROM sessions;
+          DELETE FROM users;
+        `);
+      } else {
+        for (const table of [...order].reverse()) {
+          for (const key of previous[table].keys()) {
+            if (!next[table].has(key)) {
+              remove[table].run(key);
+              deleted += 1;
+            }
+          }
+        }
+      }
+      for (const table of order) {
+        for (const [key, row] of next[table]) {
+          const old = previous && previous[table].get(key);
+          if (!old || old.json !== row.json) {
+            upsert[table].run(...row.values);
+            written += 1;
+          }
+        }
       }
     });
     tx();
+    this._snapshot = next;
+    return { written, deleted };
   }
 
   findUserById(userId) {
