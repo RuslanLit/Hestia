@@ -1999,14 +1999,19 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<void> _resendPendingMessages() async {
-    final cutoff = DateTime.now().subtract(_resendMaxAge);
+    final now = DateTime.now();
+    final cutoff = now.subtract(_resendMaxAge);
+    // A message sent a moment ago may simply still be waiting for the
+    // server's confirmation; leave those alone.
+    final stuckBefore = now.subtract(const Duration(seconds: 30));
     final pending = <String>[];
     for (final conversation in _conversations.values) {
       for (final message in conversation.messages) {
         if (message.isMe &&
             message.attachment == null &&
-            (message.status == MessageDeliveryStatus.sending ||
-                message.status == MessageDeliveryStatus.failed) &&
+            (message.status == MessageDeliveryStatus.failed ||
+                (message.status == MessageDeliveryStatus.sending &&
+                    message.timestamp.isBefore(stuckBefore))) &&
             message.timestamp.isAfter(cutoff) &&
             (_resendAttempts[message.id] ?? 0) < _maxAutoResendAttempts) {
           pending.add(message.id);
