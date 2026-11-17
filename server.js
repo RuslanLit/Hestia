@@ -631,6 +631,67 @@ function sendToUser(userId, payload, options = {}) {
   return delivered;
 }
 
+// Sends a chat message and remembers it on each socket until the recipient
+// acknowledges it. See requeueUnacked() for what happens if the socket dies.
+function sendToUserTracked(userId, payload, extra = {}) {
+  let delivered = 0;
+  for (const socket of userSockets(userId)) {
+    trackUnacked(socket, payload);
+    send(socket, { type: 'new_message', message: payload, ...extra });
+    delivered += 1;
+  }
+  return delivered;
+}
+
+function trackUnacked(socket, payload) {
+  if (!payload?.id) {
+    return;
+  }
+  if (!socket.unacked) {
+    socket.unacked = new Map();
+  }
+  socket.unacked.set(payload.id, payload);
+}
+
+function clearUnacked(userId, messageId) {
+  for (const socket of userSockets(userId)) {
+    socket.unacked?.delete(messageId);
+  }
+}
+
+// Called when a socket closes. Every message that was written to it but not
+// acknowledged goes (back) into the offline queue, and if the user has no
+// other live connection a push wakes the app so it reconnects and fetches it.
+function requeueUnacked(ws) {
+  const unacked = ws.unacked;
+  ws.unacked = null;
+  if (!unacked || unacked.size === 0 || !ws.userId) {
+    return;
+  }
+  let latest = null;
+  let requeued = 0;
+  for (const payload of unacked.values()) {
+    const alreadyQueued = data.queuedMessages.some(
+      (item) => item.id === payload.id && item.toUserId === ws.userId,
+    );
+    if (!alreadyQueued) {
+      const result = queueOfflineMessage(ws.userId, payload);
+      if (!result.ok) {
+        logWarn(`[queue] could not requeue unacked message ${payload.id}: ${result.message}`);
+        continue;
+      }
+      requeued += 1;
+    }
+    latest = payload;
+  }
+  if (requeued > 0) {
+    logInfo(`[queue] requeued ${requeued} unacked messages for ${ws.userId}`);
+  }
+  if (latest && !isUserOnline(ws.userId)) {
+    sendPushToUser(ws.userId, pushPayloadForMessage(latest));
+  }
+}
+
 function connectedClientCount(userId) {
   return userSockets(userId).length;
 }
@@ -1267,7 +1328,11 @@ function queueOfflineMessage(toUserId, payload) {
     queuedAt: Date.now(),
     expiresAt,
   });
+  // Write immediately instead of waiting for the save debounce: the sender is
+  // told the message was accepted, so it must survive a crash or power loss.
+  // With incremental saves this is a single-row insert.
   saveData();
+  flushData();
   return { ok: true };
 }
 
@@ -1412,6 +1477,7 @@ function deliverQueuedMessages(ws, userId) {
       logWarn(`[queue] dropped queued message with missing blob: ${item.id}`);
       continue;
     }
+    trackUnacked(ws, message);
     send(ws, {
       type: 'new_message',
       message,
@@ -1435,6 +1501,7 @@ function ackDelivery(messageId, userId) {
     deleteAttachmentRef(queued);
     saveData();
   }
+  clearUnacked(userId, messageId);
   const senderUserId =
     pendingDeliveries.get(messageId)?.senderUserId || queued?.payload?.fromUserId || null;
   pendingDeliveries.delete(messageId);
@@ -2368,20 +2435,23 @@ function relayMessage(ws, msg) {
     blobId: payload.attachment?.blobId || null,
     createdAt: Date.now(),
   });
-  const deliveredCount = sendToUser(recipient.id, {
-    type: 'new_message',
-    message: payload,
-  });
+  // Queue first, deliver second. The queued copy is removed only when the
+  // recipient sends delivery_ack, so a message pushed into a socket that is
+  // already dead (phone lost network, server not yet aware) or interrupted by
+  // a server restart is delivered again on the next connection. The client
+  // de-duplicates by message id.
+  const queueResult = queueOfflineMessage(recipient.id, payload);
+  const recipientOnline = isUserOnline(recipient.id);
+  if (!queueResult.ok && !recipientOnline) {
+    pendingDeliveries.delete(payload.id);
+    logDebug(`[debug] message rejected sender=${sender.id} to=${recipient.id} reason=queue_failed`);
+    return send(ws, {
+      type: 'error',
+      message: queueResult.message || 'Message cannot be queued.',
+    });
+  }
+  const deliveredCount = sendToUserTracked(recipient.id, payload);
   if (deliveredCount === 0) {
-    const queueResult = queueOfflineMessage(recipient.id, payload);
-    if (!queueResult.ok) {
-      pendingDeliveries.delete(payload.id);
-      logDebug(`[debug] message rejected sender=${sender.id} to=${recipient.id} reason=queue_failed`);
-      return send(ws, {
-        type: 'error',
-        message: queueResult.message || 'Message cannot be queued.',
-      });
-    }
     sendPushToUser(recipient.id, pushPayloadForMessage(payload));
   }
   logDebug(
@@ -2466,6 +2536,23 @@ function relayCallSignal(ws, msg) {
   }
 
   const targetOnline = isUserOnline(recipient.id);
+  if (!targetOnline && (msg.type === 'call_ended' || msg.type === 'call_rejected')) {
+    // The callee may still be waking up from the incoming-call push. Drop the
+    // pending offer so a late "answer" gets call_unavailable instead of
+    // connecting to a call that no longer exists, and tell the device to stop
+    // ringing (clients that do not know call_cancelled ignore it).
+    const offer = pendingCallOffers.get(callId);
+    if (offer && offer.fromUserId === sender.id) {
+      pendingCallOffers.delete(callId);
+      sendPushToUser(recipient.id, {
+        type: 'call_cancelled',
+        callId,
+        fromUserId: sender.id,
+      });
+      logDebug(`[debug] call cancelled before answer sender=${sender.id} to=${recipient.id} callId=${callId}`);
+    }
+    return;
+  }
   if (!targetOnline && msg.type !== 'call_offer_init') {
     return callUnavailable('offline', 'User is offline.');
   }
@@ -3163,6 +3250,7 @@ wss.on('connection', (ws) => {
       );
       schedulePresence(ws.userId);
     }
+    requeueUnacked(ws);
   });
 });
 
