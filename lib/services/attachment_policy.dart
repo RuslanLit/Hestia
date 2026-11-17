@@ -7,6 +7,24 @@ class AttachmentPolicy {
   static const videoMaxBytes = 200 * 1024 * 1024;
   static const hardMaxBytes = videoMaxBytes;
 
+  // Per-kind limits announced by the server in /api/config. A small home
+  // server can set lower limits; the app then refuses a too-large file right
+  // away instead of uploading it first and getting rejected at the end.
+  static final Map<String, int> _serverMaxBytes = {};
+
+  static void applyServerPolicy(Map<String, dynamic> policy) {
+    _serverMaxBytes.clear();
+    for (final entry in policy.entries) {
+      final value = entry.value;
+      if (value is Map) {
+        final maxBytes = value['maxBytes'];
+        if (maxBytes is num && maxBytes > 0) {
+          _serverMaxBytes[entry.key] = maxBytes.toInt();
+        }
+      }
+    }
+  }
+
   static const documentExtensions = {
     'pdf',
     'doc',
@@ -76,6 +94,10 @@ class AttachmentPolicy {
   }
 
   static int maxBytesForKind(String kind) {
+    final serverLimit = _serverMaxBytes[kind];
+    if (serverLimit != null) {
+      return serverLimit;
+    }
     switch (kind) {
       case 'image':
         return imageMaxBytes;
@@ -91,7 +113,16 @@ class AttachmentPolicy {
   }
 
   static String describeLimits() {
-    return 'Allowed files: documents, images, audio and video. Limits: images 25 MB, audio/documents 50 MB, video 200 MB.';
+    String mb(String kind) {
+      final value = maxBytesForKind(kind) / (1024 * 1024);
+      return value == value.roundToDouble()
+          ? '${value.round()} MB'
+          : '${value.toStringAsFixed(1)} MB';
+    }
+
+    return 'Allowed files: documents, images, audio and video. '
+        'Limits: images ${mb('image')}, audio ${mb('audio')}, '
+        'documents ${mb('document')}, video ${mb('video')}.';
   }
 
   static AttachmentValidationResult validatePlatformFile(

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../services/attachment_policy.dart';
 import 'app_localizations.dart';
 
 extension AppLocalizationsX on BuildContext {
@@ -304,6 +305,39 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'OK',
         en: 'OK',
       );
+  /// Same text as [attachmentLimits], but with the limits currently in effect
+  /// (the server can announce lower ones than the built-in defaults).
+  String get currentAttachmentLimits {
+    String mb(String kind) {
+      final value = AttachmentPolicy.maxBytesForKind(kind) / (1024 * 1024);
+      final number = value == value.roundToDouble()
+          ? value.round().toString()
+          : value.toStringAsFixed(1);
+      return localeName == 'uk' || localeName == 'ru' ? '$number МБ' : '$number MB';
+    }
+
+    final image = mb('image');
+    final audio = mb('audio');
+    final document = mb('document');
+    final video = mb('video');
+    return _extra(
+      uk: 'Дозволені файли: документи, зображення, аудіо та відео. '
+          'Ліміти: зображення $image, аудіо $audio, документи $document, відео $video.',
+      ru: 'Разрешены документы, изображения, аудио и видео. '
+          'Лимиты: изображения $image, аудио $audio, документы $document, видео $video.',
+      pl: 'Dozwolone pliki: dokumenty, obrazy, audio i wideo. '
+          'Limity: obrazy $image, audio $audio, dokumenty $document, wideo $video.',
+      es: 'Archivos permitidos: documentos, imágenes, audio y vídeo. '
+          'Límites: imágenes $image, audio $audio, documentos $document, vídeo $video.',
+      cs: 'Povolené soubory: dokumenty, obrázky, audio a video. '
+          'Limity: obrázky $image, audio $audio, dokumenty $document, video $video.',
+      de: 'Erlaubte Dateien: Dokumente, Bilder, Audio und Video. '
+          'Limits: Bilder $image, Audio $audio, Dokumente $document, Video $video.',
+      en: 'Allowed files: documents, images, audio and video. '
+          'Limits: images $image, audio $audio, documents $document, video $video.',
+    );
+  }
+
   String get missedCallNotification => _extra(
         uk: 'Пропущений дзвінок',
         ru: 'Пропущенный звонок',
@@ -541,17 +575,17 @@ extension HestiaErrorLocalizations on AppLocalizations {
       return attachmentTypeNotAllowed;
     }
     if (message.startsWith('Attachment type is not allowed. Allowed files:')) {
-      return '$attachmentTypeNotAllowed $attachmentLimits';
+      return '$attachmentTypeNotAllowed $currentAttachmentLimits';
     }
     if (message == 'Attachment validation failed.') {
       return attachmentValidationFailed;
     }
     if (message.startsWith('Attachment validation failed. Allowed files:')) {
-      return '$attachmentValidationFailed $attachmentLimits';
+      return '$attachmentValidationFailed $currentAttachmentLimits';
     }
     if (message == 'Attachment is too large.') return attachmentTooLarge;
     if (message.startsWith('Attachment is too large. Allowed files:')) {
-      return '$attachmentTooLarge $attachmentLimits';
+      return '$attachmentTooLarge $currentAttachmentLimits';
     }
     if (message == 'Could not read the selected file') {
       return selectedFileReadFailed;
@@ -577,7 +611,7 @@ extension HestiaErrorLocalizations on AppLocalizations {
       return attachmentUploadFailed;
     }
     if (message.startsWith('Allowed files: documents, images, audio')) {
-      return attachmentLimits;
+      return currentAttachmentLimits;
     }
     if (message.contains(' ${_englishKeyChangedSuffix()}')) {
       final name = message.replaceFirst(' ${_englishKeyChangedSuffix()}', '');

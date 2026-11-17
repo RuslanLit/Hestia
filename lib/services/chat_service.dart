@@ -464,6 +464,15 @@ class ChatService extends ChangeNotifier {
               .toList(),
         );
       }
+      final attachmentPolicy = json['attachmentPolicy'];
+      if (attachmentPolicy is Map) {
+        AttachmentPolicy.applyServerPolicy(
+          Map<String, dynamic>.from(attachmentPolicy),
+        );
+        DiagnosticService.instance.log(
+          'backend config attachment limits ${AttachmentPolicy.describeLimits()}',
+        );
+      }
       final callMedia = json['callMedia'];
       if (callMedia is Map) {
         CallService.instance.setMediaConfig(
