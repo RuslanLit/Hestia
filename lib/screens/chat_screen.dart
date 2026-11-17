@@ -463,6 +463,35 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ),
               ),
+            if (keyInfo.unverifiedKeyChanged)
+              Material(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: ListTile(
+                  onTap: _showKeyInfo,
+                  leading: Icon(
+                    Icons.info_outline,
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                  title: Text(
+                    l10n.peerKeyChangedTitle,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    l10n.peerKeyChangedBody,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  trailing: TextButton(
+                    onPressed: () =>
+                        _chat.acknowledgePeerKeyChange(widget.peerUserId),
+                    child: Text(l10n.gotIt),
+                  ),
+                ),
+              ),
             Expanded(
               child: messages.isEmpty
                   ? Center(

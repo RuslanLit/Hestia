@@ -16,6 +16,9 @@ class StorageService {
   static const _keyDeviceId = 'deviceId';
   static const _keyOnboardingSeen = 'onboardingSeen';
   static const _trustedPeerPrefix = 'trustedPeerPublicKey:';
+  // First key ever seen for a contact (trust on first use). Separate from
+  // _trustedPeerPrefix, which holds keys the user verified by fingerprint.
+  static const _pinnedPeerPrefix = 'pinnedPeerPublicKey:';
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
 
   StorageService._();
@@ -106,6 +109,17 @@ class StorageService {
     required String publicKey,
   }) async {
     await _prefs.setString('$_trustedPeerPrefix$peerUserId', publicKey);
+  }
+
+  String? loadPinnedPeerPublicKey(String peerUserId) {
+    return _prefs.getString('$_pinnedPeerPrefix$peerUserId');
+  }
+
+  Future<void> savePinnedPeerPublicKey({
+    required String peerUserId,
+    required String publicKey,
+  }) async {
+    await _prefs.setString('$_pinnedPeerPrefix$peerUserId', publicKey);
   }
 
   Future<void> removeTrustedPeerPublicKey(String peerUserId) async {

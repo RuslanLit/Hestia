@@ -270,6 +270,40 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Eingehender Sprachanruf',
         en: 'Incoming voice call',
       );
+  String get peerKeyChangedTitle => _extra(
+        uk: 'Ключ шифрування співрозмовника змінився',
+        ru: 'Ключ шифрования собеседника изменился',
+        pl: 'Klucz szyfrowania rozmówcy się zmienił',
+        es: 'La clave de cifrado del contacto cambió',
+        cs: 'Šifrovací klíč kontaktu se změnil',
+        de: 'Der Schlüssel des Kontakts hat sich geändert',
+        en: "Contact's encryption key changed",
+      );
+  String get peerKeyChangedBody => _extra(
+        uk: 'Зазвичай це означає, що співрозмовник перевстановив застосунок. '
+            'Якщо сумніваєтеся, порівняйте відбитки ключів.',
+        ru: 'Обычно это значит, что собеседник переустановил приложение. '
+            'Если сомневаетесь, сравните отпечатки ключей.',
+        pl: 'Zwykle oznacza to, że rozmówca ponownie zainstalował aplikację. '
+            'W razie wątpliwości porównaj odciski kluczy.',
+        es: 'Normalmente significa que el contacto reinstaló la aplicación. '
+            'Si tienes dudas, compara las huellas de las claves.',
+        cs: 'Obvykle to znamená, že kontakt aplikaci přeinstaloval. '
+            'Pokud máte pochybnosti, porovnejte otisky klíčů.',
+        de: 'Meist hat der Kontakt die App neu installiert. '
+            'Im Zweifel vergleichen Sie die Schlüssel-Fingerabdrücke.',
+        en: 'Usually this means the contact reinstalled the app. '
+            'If in doubt, compare key fingerprints.',
+      );
+  String get gotIt => _extra(
+        uk: 'OK',
+        ru: 'Понятно',
+        pl: 'OK',
+        es: 'OK',
+        cs: 'OK',
+        de: 'OK',
+        en: 'OK',
+      );
   String get missedCallNotification => _extra(
         uk: 'Пропущений дзвінок',
         ru: 'Пропущенный звонок',

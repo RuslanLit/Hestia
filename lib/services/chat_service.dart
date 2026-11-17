@@ -1148,6 +1148,20 @@ class ChatService extends ChangeNotifier {
 
     final trustedKey =
         StorageService.instance.loadTrustedPeerPublicKey(peerUserId);
+    var pinnedKey = StorageService.instance.loadPinnedPeerPublicKey(peerUserId);
+    if (pinnedKey == null) {
+      // Trust on first use: remember the first key we see for this contact,
+      // so a later key swap is noticed even if the user never compared
+      // fingerprints.
+      pinnedKey = publicKey;
+      unawaited(StorageService.instance.savePinnedPeerPublicKey(
+        peerUserId: peerUserId,
+        publicKey: publicKey,
+      ));
+    }
+    // Verified contacts: a different key blocks sending (as before).
+    // Unverified contacts: a different key only shows a notice, like most
+    // messengers do when a contact reinstalls the app.
     final state = trustedKey == null
         ? PeerKeyTrustState.untrusted
         : trustedKey == publicKey
@@ -1160,7 +1174,22 @@ class ChatService extends ChangeNotifier {
       publicKey: publicKey,
       fingerprint: CryptoService.instance.fingerprintForPublicKey(publicKey),
       state: state,
+      unverifiedKeyChanged: trustedKey == null && pinnedKey != publicKey,
     );
+  }
+
+  /// Hides the "key changed" notice of an unverified contact by remembering
+  /// the current key as the known one.
+  Future<void> acknowledgePeerKeyChange(String peerUserId) async {
+    final publicKey = _publicKeyForPeer(peerUserId);
+    if (publicKey == null || publicKey.isEmpty) {
+      return;
+    }
+    await StorageService.instance.savePinnedPeerPublicKey(
+      peerUserId: peerUserId,
+      publicKey: publicKey,
+    );
+    notifyListeners();
   }
 
   Future<void> trustPeerKey(String peerUserId, String peerNickname) async {
@@ -1174,7 +1203,24 @@ class ChatService extends ChangeNotifier {
       peerUserId: peerUserId,
       publicKey: publicKey,
     );
+    await StorageService.instance.savePinnedPeerPublicKey(
+      peerUserId: peerUserId,
+      publicKey: publicKey,
+    );
     notifyListeners();
+    // Messages rejected while the key looked wrong are still waiting in the
+    // server queue (they were not acknowledged); fetch them again.
+    if (_isConnected) {
+      unawaited(requestUsers());
+    }
+  }
+
+  /// The key a message from [peerUserId] must be encrypted with: the one the
+  /// user verified by fingerprint, otherwise the one the server reports for
+  /// this contact (a change of that key is shown in the chat).
+  String? _expectedSenderKey(String peerUserId) {
+    return StorageService.instance.loadTrustedPeerPublicKey(peerUserId) ??
+        _publicKeyForPeer(peerUserId);
   }
 
   Future<void> removePeerKeyTrust(String peerUserId) async {
@@ -1553,7 +1599,28 @@ class ChatService extends ChangeNotifier {
       return true;
     }
     final encryptedText = json['text'] as String? ?? '';
-    final text = await CryptoService.instance.decryptText(encryptedText);
+    // Only accept end-to-end encrypted content, and only from the key we know
+    // for this contact. Rejected messages are not acknowledged, so the server
+    // keeps them and offers them again later (e.g. after the user accepts a
+    // changed key).
+    if (encryptedText.isNotEmpty &&
+        !CryptoService.instance.isEncryptedTextPayload(encryptedText)) {
+      DiagnosticService.instance.log(
+        'message rejected id=${_shortId(messageId)} reason=plaintext',
+      );
+      return false;
+    }
+    final expectedSenderKey = _expectedSenderKey(fromUserId);
+    if (expectedSenderKey == null || expectedSenderKey.isEmpty) {
+      DiagnosticService.instance.log(
+        'message deferred id=${_shortId(messageId)} reason=sender_key_unknown',
+      );
+      return false;
+    }
+    final text = await CryptoService.instance.decryptText(
+      encryptedText,
+      expectedSenderPublicKey: expectedSenderKey,
+    );
     if (CryptoService.instance.isEncryptedTextPayload(encryptedText) &&
         CryptoService.instance.isDecryptFailureText(text)) {
       return false;
@@ -1564,9 +1631,16 @@ class ChatService extends ChangeNotifier {
     Map<String, dynamic> metadata = decodedText.metadata;
 
     if (attachmentJson is Map) {
+      if (attachmentJson['encrypted'] != true) {
+        DiagnosticService.instance.log(
+          'message rejected id=${_shortId(messageId)} reason=plain_attachment',
+        );
+        return false;
+      }
       final storedAttachment = await _storeIncomingAttachment(
         messageId: messageId,
         attachmentJson: Map<String, dynamic>.from(attachmentJson),
+        expectedSenderKey: expectedSenderKey,
       );
       attachment = storedAttachment?.attachment;
       if (storedAttachment?.messageMetadata != null) {
@@ -1630,6 +1704,7 @@ class ChatService extends ChangeNotifier {
   Future<_StoredIncomingAttachment?> _storeIncomingAttachment({
     required String messageId,
     required Map<String, dynamic> attachmentJson,
+    required String expectedSenderKey,
   }) async {
     final base64Value = await _attachmentPayloadBase64(attachmentJson);
     if (base64Value == null || base64Value.isEmpty) {
@@ -1637,8 +1712,10 @@ class ChatService extends ChangeNotifier {
     }
 
     if (attachmentJson['encrypted'] == true) {
-      final decrypted =
-          await CryptoService.instance.decryptAttachment(base64Value);
+      final decrypted = await CryptoService.instance.decryptAttachment(
+        base64Value,
+        expectedSenderPublicKey: expectedSenderKey,
+      );
       if (decrypted == null) {
         return null;
       }

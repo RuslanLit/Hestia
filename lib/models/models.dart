@@ -60,6 +60,11 @@ class PeerKeyInfo {
   final String? publicKey;
   final String? fingerprint;
   final PeerKeyTrustState state;
+  // The contact was never verified by fingerprint, and its key is different
+  // from the first one this device saw (e.g. the contact reinstalled the app,
+  // or the server swapped the key). Sending is not blocked; the chat shows a
+  // notice until the user acknowledges it.
+  final bool unverifiedKeyChanged;
 
   const PeerKeyInfo({
     required this.userId,
@@ -67,6 +72,7 @@ class PeerKeyInfo {
     required this.publicKey,
     required this.fingerprint,
     required this.state,
+    this.unverifiedKeyChanged = false,
   });
 
   bool get canSend =>

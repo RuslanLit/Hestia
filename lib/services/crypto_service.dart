@@ -139,7 +139,14 @@ class CryptoService {
     return '$_attachmentPrefix${base64Encode(utf8.encode(payload))}';
   }
 
-  Future<String> decryptText(String value) async {
+  /// [expectedSenderPublicKey] is the key we know for the contact the server
+  /// says sent this message. A payload made with any other key is rejected:
+  /// otherwise the server could encrypt a message with its own key and label
+  /// it as coming from that contact.
+  Future<String> decryptText(
+    String value, {
+    String? expectedSenderPublicKey,
+  }) async {
     if (!value.startsWith(_messagePrefix)) {
       return value;
     }
@@ -151,6 +158,11 @@ class CryptoService {
       final payload = jsonDecode(utf8.decode(base64Decode(encoded)))
           as Map<String, dynamic>;
       final senderPublicKeyBase64 = payload['senderPublicKey'] as String;
+      if (expectedSenderPublicKey != null &&
+          senderPublicKeyBase64 != expectedSenderPublicKey) {
+        debugPrint('[CryptoService] decryptText: unexpected sender key');
+        return '[Encrypted message could not be verified]';
+      }
       final recipientPublicKeyBase64 =
           payload['recipientPublicKey'] as String? ?? _publicKeyBase64!;
       final iv = base64Decode(payload['iv'] as String);
@@ -186,7 +198,10 @@ class CryptoService {
     }
   }
 
-  Future<DecryptedAttachmentData?> decryptAttachment(String value) async {
+  Future<DecryptedAttachmentData?> decryptAttachment(
+    String value, {
+    String? expectedSenderPublicKey,
+  }) async {
     if (!value.startsWith(_attachmentPrefix)) {
       return null;
     }
@@ -196,6 +211,7 @@ class CryptoService {
       final plaintext = await _decryptPayload(
         payloadJson: utf8.decode(base64Decode(encoded)),
         macLabel: 'Hestia attachment v1',
+        expectedSenderPublicKey: expectedSenderPublicKey,
       );
       final json = jsonDecode(utf8.decode(plaintext)) as Map<String, dynamic>;
       final data = base64Decode(json['base64'] as String);
@@ -253,11 +269,16 @@ class CryptoService {
   Future<Uint8List> _decryptPayload({
     required String payloadJson,
     required String macLabel,
+    String? expectedSenderPublicKey,
   }) async {
     await _ensureIdentityKey();
 
     final payload = jsonDecode(payloadJson) as Map<String, dynamic>;
     final senderPublicKeyBase64 = payload['senderPublicKey'] as String;
+    if (expectedSenderPublicKey != null &&
+        senderPublicKeyBase64 != expectedSenderPublicKey) {
+      throw StateError('Encrypted payload has an unexpected sender key');
+    }
     final recipientPublicKeyBase64 =
         payload['recipientPublicKey'] as String? ?? _publicKeyBase64!;
     final iv = base64Decode(payload['iv'] as String);
