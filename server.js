@@ -2555,6 +2555,7 @@ function relayCallSignal(ws, msg) {
         type: 'call_cancelled',
         callId,
         fromUserId: sender.id,
+        fromUsername: sender.nickname,
       });
       logDebug(`[debug] call cancelled before answer sender=${sender.id} to=${recipient.id} callId=${callId}`);
     }
@@ -2600,7 +2601,19 @@ function relayCallSignal(ws, msg) {
     msg.type === 'call_ended' ||
     msg.type === 'call_accepted'
   ) {
+    const offer = pendingCallOffers.get(callId);
     pendingCallOffers.delete(callId);
+    if (msg.type === 'call_ended' && offer && offer.fromUserId === sender.id) {
+      // Caller hung up before an answer. The callee is online, but its phone
+      // may also be ringing from the incoming-call push (app in background);
+      // this stops that notification.
+      sendPushToUser(recipient.id, {
+        type: 'call_cancelled',
+        callId,
+        fromUserId: sender.id,
+        fromUsername: sender.nickname,
+      });
+    }
   }
 
   const forwarded = sendToUser(recipient.id, signal);

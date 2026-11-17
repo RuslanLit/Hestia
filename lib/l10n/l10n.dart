@@ -270,6 +270,15 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Eingehender Sprachanruf',
         en: 'Incoming voice call',
       );
+  String get missedCallNotification => _extra(
+        uk: 'Пропущений дзвінок',
+        ru: 'Пропущенный звонок',
+        pl: 'Nieodebrane połączenie',
+        es: 'Llamada perdida',
+        cs: 'Zmeškaný hovor',
+        de: 'Verpasster Anruf',
+        en: 'Missed call',
+      );
   String get unknownCaller => _extra(
         uk: 'Невідомо',
         ru: 'Неизвестно',

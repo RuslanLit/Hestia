@@ -10,6 +10,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
+import '../l10n/l10n.dart';
 import 'locale_service.dart';
 import 'storage_service.dart';
 
@@ -22,6 +23,8 @@ enum PushActionType {
   contactRequest,
   incomingCall,
   rejectCall,
+  // The caller hung up before the call was answered.
+  callCancelled,
 }
 
 class PushAction {
@@ -48,6 +51,7 @@ class PushAction {
         'contact_request' => PushActionType.contactRequest,
         'incoming_call' => PushActionType.incomingCall,
         'reject_call' => PushActionType.rejectCall,
+        'call_cancelled' => PushActionType.callCancelled,
         _ => PushActionType.message,
       },
       messageId: json['messageId'] as String?,
@@ -64,6 +68,7 @@ class PushAction {
           PushActionType.contactRequest => 'contact_request',
           PushActionType.incomingCall => 'incoming_call',
           PushActionType.rejectCall => 'reject_call',
+          PushActionType.callCancelled => 'call_cancelled',
         },
         if (messageId != null) 'messageId': messageId,
         if (requestId != null) 'requestId': requestId,
@@ -353,7 +358,9 @@ class FirebasePushService implements PushService {
 
   static Future<void> storePendingRemoteMessage(RemoteMessage message) async {
     final action = _actionFromRemoteMessage(message);
-    if (action == null || action.type == PushActionType.incomingCall) {
+    if (action == null ||
+        action.type == PushActionType.incomingCall ||
+        action.type == PushActionType.callCancelled) {
       return;
     }
     await _storePendingAction(action);
@@ -418,6 +425,10 @@ class FirebasePushService implements PushService {
       await _showIncomingCallNotification(action);
       return;
     }
+    if (action.type == PushActionType.callCancelled) {
+      await _showMissedCallNotification(action);
+      return;
+    }
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _notificationChannelId,
@@ -439,6 +450,47 @@ class FirebasePushService implements PushService {
       payload: jsonEncode(action.toJson()),
     );
   }
+
+  /// Stops the ringing notification of a call the caller has abandoned and
+  /// leaves a quiet "missed call" notification that opens the chat.
+  static Future<void> _showMissedCallNotification(PushAction action) async {
+    // Same id as the incoming-call notification: both are keyed by callId.
+    await _notifications.cancel(id: _notificationIdFor(action));
+    final callerId = action.fromUserId;
+    if (callerId == null || callerId.isEmpty) {
+      return;
+    }
+    final l10n = _notificationLocalizations();
+    final openChat = PushAction(
+      type: PushActionType.message,
+      fromUserId: callerId,
+    );
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _notificationChannelId,
+        _notificationChannelName,
+        channelDescription: l10n.pushSyncChannelDescription,
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.missedCall,
+        icon: '@mipmap/launcher_icon',
+      ),
+    );
+    final caller = action.fromUsername;
+    await _notifications.show(
+      // A different id from the ringing notification, so this one stays.
+      id: ('missed:${action.requestId ?? callerId}').hashCode & 0x7fffffff,
+      title: caller == null || caller.isEmpty ? 'Hestia' : caller,
+      body: l10n.missedCallNotification,
+      notificationDetails: details,
+      payload: jsonEncode(openChat.toJson()),
+    );
+  }
+
+  /// Called when the app is running and learns that a ringing call was
+  /// cancelled (push or socket).
+  static Future<void> dismissIncomingCall(PushAction action) =>
+      _showMissedCallNotification(action);
 
   static Future<void> _showIncomingCallNotification(PushAction action) async {
     final l10n = _notificationLocalizations();
@@ -530,6 +582,14 @@ class FirebasePushService implements PushService {
         type: PushActionType.contactRequest,
         requestId: _clean(data['requestId']),
         fromUserId: _clean(data['fromUserId']),
+      );
+    }
+    if (type == 'call_cancelled') {
+      return PushAction(
+        type: PushActionType.callCancelled,
+        requestId: _clean(data['callId']),
+        fromUserId: _clean(data['fromUserId']),
+        fromUsername: _clean(data['fromUsername']),
       );
     }
     if (type == 'incoming_call') {

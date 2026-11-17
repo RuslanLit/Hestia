@@ -201,7 +201,8 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
   }
 
   Future<void> _handlePushAction(PushAction action) async {
-    if (action.type != PushActionType.rejectCall) {
+    if (action.type != PushActionType.rejectCall &&
+        action.type != PushActionType.callCancelled) {
       await _chat.syncAfterPush(action);
     }
     if (!mounted || _chat.profile == null) {
@@ -219,6 +220,11 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
 
     if (action.type == PushActionType.rejectCall) {
       await _chat.rejectPushCall(action);
+      return;
+    }
+
+    if (action.type == PushActionType.callCancelled) {
+      // Nothing to open: the notification code already showed a missed call.
       return;
     }
 

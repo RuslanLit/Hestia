@@ -11,6 +11,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'diagnostic_service.dart';
+import 'push_service.dart';
 
 enum CallState { idle, calling, incoming, connected, ended }
 
@@ -235,6 +236,13 @@ class CallService {
 
     switch (type) {
       case 'call_offer_init':
+        if (_state == CallState.incoming &&
+            incomingCall?.callId == msg['callId']) {
+          // The same offer arrived twice: once over the socket and once more
+          // via get_call_offer after the user tapped the call notification.
+          // It is not a second call, so it must not be rejected.
+          return;
+        }
         if (_state != CallState.idle) {
           _sendSignal({
             'type': 'call_rejected',
@@ -302,6 +310,17 @@ class CallService {
         break;
 
       case 'call_ended':
+        final ringing = _state == CallState.incoming ? incomingCall : null;
+        if (ringing != null && ringing.callId == msg['callId']) {
+          // Hung up before we answered: stop a ringing push notification, if
+          // one is showing, and leave a "missed call" notification.
+          unawaited(FirebasePushService.dismissIncomingCall(PushAction(
+            type: PushActionType.callCancelled,
+            requestId: ringing.callId,
+            fromUserId: ringing.fromUserId,
+            fromUsername: ringing.fromNickname,
+          )));
+        }
         _reset();
         break;
 
