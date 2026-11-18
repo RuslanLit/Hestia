@@ -1117,7 +1117,7 @@ class _AboutDialog extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 enabled: false,
-                leading: const Icon(Icons.system_update_disabled),
+                leading: const Icon(Icons.update_disabled),
                 title: const Text('Update feature unavailable'),
                 subtitle: Text(hiddenReason),
               ),
