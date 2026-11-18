@@ -73,11 +73,10 @@ class AppConfig {
         : path.trim().startsWith('/')
             ? path.trim()
             : '/${path.trim()}';
-    _wsUri = _httpBaseUri.replace(
+    _wsUri = _rebuild(
+      _httpBaseUri,
       scheme: _httpBaseUri.scheme == 'https' ? 'wss' : 'ws',
       path: normalizedPath,
-      query: '',
-      fragment: '',
     );
   }
 
@@ -132,20 +131,14 @@ class AppConfig {
 
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'ws' || scheme == 'wss') {
-      final normalizedWs = uri.replace(
+      final normalizedWs = _rebuild(
+        uri,
         scheme: scheme,
         path: uri.path.isEmpty ? '/ws' : uri.path,
-        query: '',
-        fragment: '',
       );
       final httpScheme = scheme == 'wss' ? 'https' : 'http';
       _setHttpBase(
-        normalizedWs.replace(
-          scheme: httpScheme,
-          path: '',
-          query: '',
-          fragment: '',
-        ),
+        _rebuild(normalizedWs, scheme: httpScheme, path: ''),
         custom: custom,
       );
       _wsUri = normalizedWs;
@@ -157,20 +150,19 @@ class AppConfig {
       throw FormatException('Unsupported server URL scheme: ${uri.scheme}');
     }
 
-    final httpBase = uri.replace(path: '', query: '', fragment: '');
+    final httpBase = _rebuild(uri, path: '');
     _setHttpBase(httpBase, custom: custom);
-    _wsUri = httpBase.replace(
+    _wsUri = _rebuild(
+      httpBase,
       scheme: scheme == 'https' ? 'wss' : 'ws',
       path: '/ws',
-      query: '',
-      fragment: '',
     );
     _serverInput =
         _withoutTrailingSlash(_withoutTrailingHash(httpBase.toString()));
   }
 
   static void _setHttpBase(Uri uri, {required bool custom}) {
-    _httpBaseUri = uri.replace(path: '', query: '', fragment: '');
+    _httpBaseUri = _rebuild(uri, path: '');
     host = _httpBaseUri.hasPort
         ? '${_httpBaseUri.host}:${_httpBaseUri.port}'
         : _httpBaseUri.host;
@@ -208,7 +200,20 @@ class AppConfig {
     }
     final path = value.startsWith('/') ? value : '/$value';
     return _withoutTrailingHash(
-      _httpBaseUri.replace(path: path, query: '', fragment: '').toString(),
+      _rebuild(_httpBaseUri, path: path).toString(),
+    );
+  }
+
+  /// Copies [base] with a new scheme/path and no query or fragment.
+  /// Uri.replace(query: '') keeps an empty query, which prints as a trailing
+  /// "?" and breaks every URL built from it.
+  static Uri _rebuild(Uri base, {String? scheme, String? path}) {
+    return Uri(
+      scheme: scheme ?? base.scheme,
+      userInfo: base.userInfo,
+      host: base.host,
+      port: base.hasPort ? base.port : null,
+      path: path ?? base.path,
     );
   }
 
