@@ -342,6 +342,46 @@ enum MessageDeliveryStatus { sending, sent, delivered, failed }
 
 enum ReplyPreviewType { text, image, video, audio, document, unknown }
 
+/// How a call ended, from the point of view of this phone.
+/// - completed: media connected (see [CallRecord.durationSeconds])
+/// - missed: incoming call that was never answered
+/// - canceled: outgoing call that was never answered or hung up before that
+/// - declined: rejected, by us (incoming) or by the other side (outgoing)
+enum CallOutcome { completed, missed, canceled, declined }
+
+/// A call shown in the chat history. Stored with the messages (local only,
+/// never sent to the server).
+class CallRecord {
+  final bool outgoing;
+  final bool video;
+  final CallOutcome outcome;
+  final int durationSeconds;
+
+  const CallRecord({
+    required this.outgoing,
+    required this.video,
+    required this.outcome,
+    this.durationSeconds = 0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'outgoing': outgoing,
+        'video': video,
+        'outcome': outcome.name,
+        'durationSeconds': durationSeconds,
+      };
+
+  factory CallRecord.fromJson(Map<String, dynamic> json) => CallRecord(
+        outgoing: json['outgoing'] as bool? ?? false,
+        video: json['video'] as bool? ?? false,
+        outcome: CallOutcome.values.firstWhere(
+          (item) => item.name == json['outcome'],
+          orElse: () => CallOutcome.canceled,
+        ),
+        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class ChatMessage {
   final String id;
   final String conversationId;
@@ -363,6 +403,10 @@ class ChatMessage {
   final String? forwardedFromSenderName;
   final String? forwardedFromMessageId;
 
+  /// Set for call history entries. They are never sent, resent, forwarded or
+  /// replied to.
+  final CallRecord? call;
+
   const ChatMessage({
     required this.id,
     required this.conversationId,
@@ -383,7 +427,10 @@ class ChatMessage {
     this.forwardedFromSenderId,
     this.forwardedFromSenderName,
     this.forwardedFromMessageId,
+    this.call,
   });
+
+  bool get isCall => call != null;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -409,6 +456,7 @@ class ChatMessage {
           'forwardedFromSenderName': forwardedFromSenderName,
         if (forwardedFromMessageId != null)
           'forwardedFromMessageId': forwardedFromMessageId,
+        if (call != null) 'call': call!.toJson(),
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -445,6 +493,9 @@ class ChatMessage {
         forwardedFromSenderId: json['forwardedFromSenderId'] as String?,
         forwardedFromSenderName: json['forwardedFromSenderName'] as String?,
         forwardedFromMessageId: json['forwardedFromMessageId'] as String?,
+        call: json['call'] is Map
+            ? CallRecord.fromJson(Map<String, dynamic>.from(json['call'] as Map))
+            : null,
       );
 }
 

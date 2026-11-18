@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../models/models.dart';
 import '../services/attachment_policy.dart';
+import '../services/call_log.dart';
 import 'app_localizations.dart';
 
 extension AppLocalizationsX on BuildContext {
@@ -9,7 +11,101 @@ extension AppLocalizationsX on BuildContext {
   String localizedError(Object error) => l10n.localizeError(error);
 }
 
+
+/// Titles of call history entries: language -> kind -> [voice, video].
+/// Kinds: outgoing, incoming, missed, canceled, declined.
+const _callTitles = <String, Map<String, List<String>>>{
+  'uk': {
+    'outgoing': ['Вихідний дзвінок', 'Вихідний відеодзвінок'],
+    'incoming': ['Вхідний дзвінок', 'Вхідний відеодзвінок'],
+    'missed': ['Пропущений дзвінок', 'Пропущений відеодзвінок'],
+    'canceled': ['Скасований дзвінок', 'Скасований відеодзвінок'],
+    'declined': ['Відхилений дзвінок', 'Відхилений відеодзвінок'],
+  },
+  'ru': {
+    'outgoing': ['Исходящий звонок', 'Исходящий видеозвонок'],
+    'incoming': ['Входящий звонок', 'Входящий видеозвонок'],
+    'missed': ['Пропущенный звонок', 'Пропущенный видеозвонок'],
+    'canceled': ['Отменённый звонок', 'Отменённый видеозвонок'],
+    'declined': ['Отклонённый звонок', 'Отклонённый видеозвонок'],
+  },
+  'pl': {
+    'outgoing': ['Połączenie wychodzące', 'Wychodzące połączenie wideo'],
+    'incoming': ['Połączenie przychodzące', 'Przychodzące połączenie wideo'],
+    'missed': ['Nieodebrane połączenie', 'Nieodebrane połączenie wideo'],
+    'canceled': ['Anulowane połączenie', 'Anulowane połączenie wideo'],
+    'declined': ['Odrzucone połączenie', 'Odrzucone połączenie wideo'],
+  },
+  'es': {
+    'outgoing': ['Llamada saliente', 'Videollamada saliente'],
+    'incoming': ['Llamada entrante', 'Videollamada entrante'],
+    'missed': ['Llamada perdida', 'Videollamada perdida'],
+    'canceled': ['Llamada cancelada', 'Videollamada cancelada'],
+    'declined': ['Llamada rechazada', 'Videollamada rechazada'],
+  },
+  'cs': {
+    'outgoing': ['Odchozí hovor', 'Odchozí videohovor'],
+    'incoming': ['Příchozí hovor', 'Příchozí videohovor'],
+    'missed': ['Zmeškaný hovor', 'Zmeškaný videohovor'],
+    'canceled': ['Zrušený hovor', 'Zrušený videohovor'],
+    'declined': ['Odmítnutý hovor', 'Odmítnutý videohovor'],
+  },
+  'de': {
+    'outgoing': ['Ausgehender Anruf', 'Ausgehender Videoanruf'],
+    'incoming': ['Eingehender Anruf', 'Eingehender Videoanruf'],
+    'missed': ['Verpasster Anruf', 'Verpasster Videoanruf'],
+    'canceled': ['Abgebrochener Anruf', 'Abgebrochener Videoanruf'],
+    'declined': ['Abgelehnter Anruf', 'Abgelehnter Videoanruf'],
+  },
+  'en': {
+    'outgoing': ['Outgoing call', 'Outgoing video call'],
+    'incoming': ['Incoming call', 'Incoming video call'],
+    'missed': ['Missed call', 'Missed video call'],
+    'canceled': ['Canceled call', 'Canceled video call'],
+    'declined': ['Declined call', 'Declined video call'],
+  },
+};
+
+/// The kind used to look up [_callTitles] for [record].
+String callRecordKind(CallRecord record) {
+  switch (record.outcome) {
+    case CallOutcome.completed:
+      return record.outgoing ? 'outgoing' : 'incoming';
+    case CallOutcome.missed:
+      return 'missed';
+    case CallOutcome.canceled:
+      return 'canceled';
+    case CallOutcome.declined:
+      return 'declined';
+  }
+}
+
 extension HestiaErrorLocalizations on AppLocalizations {
+  /// "Outgoing call", "Missed video call"...
+  String callRecordTitle(CallRecord record) {
+    final byKind = _callTitles[localeName] ?? _callTitles['en']!;
+    return byKind[callRecordKind(record)]![record.video ? 1 : 0];
+  }
+
+  /// The title, plus the talk time for calls that connected: "Outgoing call · 2:31".
+  String callRecordSummary(CallRecord record) {
+    final title = callRecordTitle(record);
+    if (record.outcome == CallOutcome.completed &&
+        record.durationSeconds > 0) {
+      return '$title · ${formatCallDuration(record.durationSeconds)}';
+    }
+    return title;
+  }
+
+  String get callBack => _extra(
+        uk: 'Передзвонити',
+        ru: 'Перезвонить',
+        pl: 'Oddzwoń',
+        es: 'Devolver la llamada',
+        cs: 'Zavolat zpět',
+        de: 'Zurückrufen',
+        en: 'Call back',
+      );
   String get diagnostics => _extra(
         uk: 'Діагностика',
         ru: 'Диагностика',

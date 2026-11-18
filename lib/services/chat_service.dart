@@ -13,6 +13,7 @@ import '../config.dart';
 import '../models/models.dart';
 import 'attachment_policy.dart';
 import 'backup_service.dart';
+import 'call_log.dart';
 import 'call_service.dart';
 import 'crypto_service.dart';
 import 'diagnostic_service.dart';
@@ -223,6 +224,7 @@ class ChatService extends ChangeNotifier {
   static const _resendMaxAge = Duration(days: 3);
 
   Future<void> init() async {
+    CallService.instance.onCallLogged = _recordCall;
     FirebasePushService.instance.onTokenRefresh = (token) {
       unawaited(registerPushToken(token));
     };
@@ -877,6 +879,10 @@ class ChatService extends ChangeNotifier {
     required String peerUserId,
     required String peerNickname,
   }) async {
+    if (source.isCall) {
+      // Call history entries are local only.
+      return;
+    }
     ensureCanMessage(peerUserId);
     if (source.attachment == null) {
       await sendText(
@@ -1962,6 +1968,29 @@ class ChatService extends ChangeNotifier {
   /// Sends a text message that is stuck in "sending" or "failed" again, with
   /// the same id. The server and the recipient de-duplicate by id, so a
   /// message that did arrive the first time is not shown twice.
+  /// Puts a finished call into the chat history. Local only: nothing is sent
+  /// to the server, and the entry is never resent, forwarded or replied to.
+  void _recordCall(CallLogEntry entry) {
+    final profile = this.profile;
+    if (profile == null || entry.peerUserId.isEmpty) {
+      return;
+    }
+    final record = entry.record;
+    final message = ChatMessage(
+      id: 'call:${entry.callId}',
+      conversationId: makeConversationId(profile.userId, entry.peerUserId),
+      peerUserId: entry.peerUserId,
+      fromUserId: record.outgoing ? profile.userId : entry.peerUserId,
+      fromNickname: record.outgoing ? profile.nickname : entry.peerNickname,
+      text: '',
+      timestamp: entry.startedAt,
+      isMe: record.outgoing,
+      status: MessageDeliveryStatus.delivered,
+      call: record,
+    );
+    unawaited(_persistMessage(message, peerNickname: entry.peerNickname));
+  }
+
   Future<bool> retryMessage(String messageId) async {
     ChatMessage? message;
     String? peerNickname;
@@ -2113,6 +2142,7 @@ class ChatService extends ChangeNotifier {
         forwardedFromSenderId: message.forwardedFromSenderId,
         forwardedFromSenderName: message.forwardedFromSenderName,
         forwardedFromMessageId: message.forwardedFromMessageId,
+        call: message.call,
       );
 
   Map<String, dynamic> _messageMetadata({

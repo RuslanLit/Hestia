@@ -11,6 +11,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'call_accept_gate.dart';
+import 'call_log.dart';
 import 'diagnostic_service.dart';
 import 'push_service.dart';
 
@@ -100,6 +101,11 @@ class CallService {
 
   final CallAcceptGate _acceptGate = CallAcceptGate();
 
+  final CallLogTracker _callLog = CallLogTracker();
+
+  /// Called once for every finished call, to put it in the chat history.
+  void Function(CallLogEntry)? onCallLogged;
+
   /// The user accepted [callId] from a notification but the offer has not
   /// arrived yet. [onFailed] runs if it never does, or the call is gone.
   void expectAutoAccept(String callId, {required VoidCallback onFailed}) {
@@ -184,6 +190,12 @@ class CallService {
     _activeCallId = _generateId();
     _remotePeerId = toUserId;
     _videoEnabled = video;
+    _callLog.startOutgoing(
+      callId: _activeCallId!,
+      peerUserId: toUserId,
+      peerNickname: toNickname,
+      video: video,
+    );
     _setState(CallState.calling);
     try {
       await _initPeerConnection(isOffer: true, video: video);
@@ -228,7 +240,7 @@ class CallService {
       'callId': incomingCall!.callId,
       'toUserId': incomingCall!.fromUserId,
     });
-    _reset();
+    _reset(CallEnd.rejectedByMe);
   }
 
   // ── End active call ───────────────────────────────────────────────────────
@@ -240,7 +252,7 @@ class CallService {
         'toUserId': _remotePeerId,
       });
     }
-    _reset();
+    _reset(CallEnd.localHangup);
   }
 
   // ── Handle signaling messages from WebSocket ──────────────────────────────
@@ -274,6 +286,12 @@ class CallService {
           fromNickname: msg['fromNickname'] as String? ?? '?',
           callId: msg['callId'] as String,
           video: msg['video'] as bool? ?? false,
+        );
+        _callLog.startIncoming(
+          callId: incomingCall!.callId,
+          peerUserId: incomingCall!.fromUserId,
+          peerNickname: incomingCall!.fromNickname,
+          video: incomingCall!.video,
         );
         _setState(CallState.incoming);
         if (_acceptGate.consume(incomingCall!.callId)) {
@@ -328,7 +346,7 @@ class CallService {
 
       case 'call_rejected':
         onError?.call('Call was rejected');
-        _reset();
+        _reset(CallEnd.rejectedByRemote);
         break;
 
       case 'call_ended':
@@ -344,7 +362,7 @@ class CallService {
             fromUsername: ringing.fromNickname,
           )));
         }
-        _reset();
+        _reset(CallEnd.remoteHangup);
         break;
 
       case 'call_unavailable':
@@ -357,7 +375,7 @@ class CallService {
           break;
         }
         onError?.call(msg['message'] as String? ?? 'User is unavailable');
-        _reset();
+        _reset(CallEnd.unavailable);
         break;
     }
   }
@@ -527,7 +545,11 @@ class CallService {
     _debug('offer created/sent');
   }
 
-  void _reset() {
+  void _reset([CallEnd reason = CallEnd.error]) {
+    final logged = _callLog.finish(reason);
+    if (logged != null) {
+      onCallLogged?.call(logged);
+    }
     _cancelIceTimers();
     if (_rendererInitialized) {
       _localRenderer.srcObject = null;
@@ -610,6 +632,7 @@ class CallService {
   }
 
   void _markIceConnected() {
+    _callLog.markConnected();
     _iceConnected = true;
     _iceConnectionTimer?.cancel();
     _iceConnectionTimer = null;

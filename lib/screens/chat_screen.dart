@@ -532,6 +532,17 @@ class _ChatScreenState extends State<ChatScreen> {
                           message.id,
                           () => GlobalKey(),
                         );
+                        if (message.isCall) {
+                          return KeyedSubtree(
+                            key: key,
+                            child: _CallEventRow(
+                              message: message,
+                              onCallBack: () => _startCall(
+                                video: message.call!.video,
+                              ),
+                            ),
+                          );
+                        }
                         return KeyedSubtree(
                           key: key,
                           child: HestiaListEntrance(
@@ -1427,5 +1438,77 @@ class _AttachmentCard extends StatelessWidget {
     }
 
     return LocalDataService.instance.webAttachmentBytes(attachment);
+  }
+}
+
+/// A call in the chat history: a compact row in the middle of the chat.
+/// Tapping it calls back with the same kind of call.
+class _CallEventRow extends StatelessWidget {
+  final ChatMessage message;
+  final VoidCallback onCallBack;
+
+  const _CallEventRow({required this.message, required this.onCallBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final record = message.call!;
+    final scheme = Theme.of(context).colorScheme;
+    final missed = record.outcome == CallOutcome.missed;
+    final color = missed ? scheme.error : scheme.onSurface.withValues(alpha: 0.75);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Center(
+        child: Tooltip(
+          message: context.l10n.callBack,
+          child: Material(
+            color: missed
+                ? scheme.errorContainer.withValues(alpha: 0.5)
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onCallBack,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      record.video ? Icons.videocam : Icons.call,
+                      size: 18,
+                      color: color,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        context.l10n.callRecordSummary(record),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: color,
+                          fontWeight:
+                              missed ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      DateFormat('HH:mm').format(message.timestamp),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

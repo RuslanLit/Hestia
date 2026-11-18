@@ -1913,9 +1913,11 @@ class _ChatsTab extends StatelessWidget {
         final unreadCount =
             ChatService.instance.unreadCountForConversation(conversation.id);
         final settings = ChatService.instance.chatSettingsFor(conversation.id);
-        final subtitle = last?.attachment != null
-            ? context.l10n.attachmentNamed(last!.attachment!.name)
-            : last?.text ?? '';
+        final subtitle = last?.call != null
+            ? context.l10n.callRecordSummary(last!.call!)
+            : last?.attachment != null
+                ? context.l10n.attachmentNamed(last!.attachment!.name)
+                : last?.text ?? '';
         return HestiaListEntrance(
           index: index,
           child: ListTile(
