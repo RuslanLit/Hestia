@@ -112,6 +112,13 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       );
     };
     CallService.instance.onAutoAcceptCall = _openCallAndAccept;
+    CallService.instance.onNoAnswer = () {
+      final context = _navigatorKey.currentContext;
+      if (!mounted || context == null) {
+        return;
+      }
+      _showTransientError(context.l10n.callNoAnswer);
+    };
     CallService.instance.onError = (message) {
       if (!mounted) {
         return;
@@ -160,6 +167,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     FirebasePushService.instance.onPushAction = null;
     CallService.instance.onIncomingCall = null;
     CallService.instance.onAutoAcceptCall = null;
+    CallService.instance.onNoAnswer = null;
     CallService.instance.cancelAutoAccept();
     CallService.instance.onError = null;
     super.dispose();

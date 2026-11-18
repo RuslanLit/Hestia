@@ -151,6 +151,15 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Hestia-Anrufe',
         en: 'Hestia calls',
       );
+  String get callNoAnswer => _extra(
+        uk: 'Абонент не відповідає',
+        ru: 'Абонент не отвечает',
+        pl: 'Abonent nie odpowiada',
+        es: 'El usuario no responde',
+        cs: 'Volaný neodpovídá',
+        de: 'Teilnehmer antwortet nicht',
+        en: 'No answer',
+      );
   String get userUnavailable => _extra(
         uk: 'Користувач недоступний.',
         ru: 'Пользователь недоступен.',

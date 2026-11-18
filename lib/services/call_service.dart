@@ -152,7 +152,28 @@ class CallService {
   static const _defaultVideoHeight = 480;
   static const _defaultVideoFrameRate = 24;
   static const _defaultVideoMaxBitrateKbps = 700;
-  static const _iceConnectionTimeout = Duration(seconds: 25);
+  /// How long the media connection may take AFTER the call was answered.
+  Duration iceConnectionTimeout = const Duration(seconds: 25);
+
+  /// How long an outgoing call rings before we give up. Same as the server's
+  /// offer lifetime and the incoming-call timeout of the other phone.
+  static const dialTimeoutDefault = Duration(seconds: 45);
+  Duration dialTimeout = dialTimeoutDefault;
+  Timer? _dialTimer;
+
+  /// The other side knows about this call (the offer was sent, or we
+  /// answered), so it must be told when we end it, whatever the reason.
+  bool _peerKnowsCall = false;
+  String? _endSentForCallId;
+
+  /// Called when an outgoing call is not answered in time ("no answer", not
+  /// an error).
+  void Function()? onNoAnswer;
+
+  /// Replaceable in tests: creating a peer connection needs native WebRTC.
+  @visibleForTesting
+  Future<void> Function({required bool isOffer, required bool video})?
+      initPeerConnectionOverride;
   static const _iceDisconnectedGrace = Duration(seconds: 8);
 
   List<Map<String, dynamic>> _iceServers = List<Map<String, dynamic>>.from(
@@ -216,6 +237,8 @@ class CallService {
     _activeCallId = _generateId();
     _remotePeerId = toUserId;
     _videoEnabled = video;
+    _peerKnowsCall = false;
+    _endSentForCallId = null;
     _callLog.startOutgoing(
       callId: _activeCallId!,
       peerUserId: toUserId,
@@ -224,13 +247,15 @@ class CallService {
     );
     _setState(CallState.calling);
     try {
-      await _initPeerConnection(isOffer: true, video: video);
+      await _openPeerConnection(isOffer: true, video: video);
       _sendSignal({
         'type': 'call_offer_init',
         'callId': _activeCallId,
         'toUserId': toUserId,
         'video': video,
       });
+      _peerKnowsCall = true;
+      _startDialTimer();
       _debug('offer init sent video=$video');
     } catch (e) {
       _handleError('Failed to start call: $e');
@@ -243,15 +268,19 @@ class CallService {
     _activeCallId = incomingCall!.callId;
     _remotePeerId = incomingCall!.fromUserId;
     _videoEnabled = incomingCall!.video;
+    _peerKnowsCall = true;
+    _endSentForCallId = null;
     _setState(CallState.connected);
     try {
-      await _initPeerConnection(isOffer: false, video: _videoEnabled);
+      await _openPeerConnection(isOffer: false, video: _videoEnabled);
       _sendSignal({
         'type': 'call_accepted',
         'callId': _activeCallId,
         'toUserId': _remotePeerId,
         'video': _videoEnabled,
       });
+      // The call is answered: from now on the media connection has a deadline.
+      _startIceConnectionTimer();
       _debug('call accepted sent video=$_videoEnabled');
     } catch (e) {
       _handleError('Failed to accept call: $e');
@@ -271,14 +300,42 @@ class CallService {
 
   // ── End active call ───────────────────────────────────────────────────────
   void endCall() {
-    if (_remotePeerId != null && _activeCallId != null) {
-      _sendSignal({
-        'type': 'call_ended',
-        'callId': _activeCallId,
-        'toUserId': _remotePeerId,
-      });
-    }
+    _sendCallEnded();
     _reset(CallEnd.localHangup);
+  }
+
+  /// Tells the other side the call is over, once per call and only if it
+  /// knows about the call. Without this a phone keeps ringing (or talking to
+  /// nobody) until its own timeout when we give up first.
+  void _sendCallEnded({String? reason}) {
+    final callId = _activeCallId;
+    final peer = _remotePeerId;
+    if (!_peerKnowsCall ||
+        callId == null ||
+        peer == null ||
+        _endSentForCallId == callId) {
+      return;
+    }
+    _endSentForCallId = callId;
+    _sendSignal({
+      'type': 'call_ended',
+      'callId': callId,
+      'toUserId': peer,
+      if (reason != null) 'reason': reason,
+    });
+  }
+
+  void _startDialTimer() {
+    _dialTimer?.cancel();
+    _dialTimer = Timer(dialTimeout, () {
+      if (_state != CallState.calling) {
+        return;
+      }
+      _debug('no answer after ${dialTimeout.inSeconds}s');
+      _sendCallEnded(reason: 'timeout');
+      onNoAnswer?.call();
+      _reset(CallEnd.localHangup);
+    });
   }
 
   // ── Handle signaling messages from WebSocket ──────────────────────────────
@@ -331,6 +388,9 @@ class CallService {
       case 'call_accepted':
         if (_state != CallState.calling) return;
         _setState(CallState.connected);
+        // Answered: the media connection has a deadline from now on, not
+        // while the phone was still ringing.
+        _startIceConnectionTimer();
         await _createAndSendOffer();
         break;
 
@@ -420,6 +480,15 @@ class CallService {
   }
 
   // ── Internal ──────────────────────────────────────────────────────────────
+  Future<void> _openPeerConnection({
+    required bool isOffer,
+    required bool video,
+  }) =>
+      (initPeerConnectionOverride ?? _initPeerConnection)(
+        isOffer: isOffer,
+        video: video,
+      );
+
   Future<void> _initPeerConnection(
       {required bool isOffer, required bool video}) async {
     await _closePeerConnection();
@@ -444,7 +513,6 @@ class CallService {
     _iceConnected = false;
     _remoteDescriptionSet = false;
     _pendingRemoteCandidates.clear();
-    _startIceConnectionTimer();
 
     // Capture local microphone with noise/echo cancellation
     _localStream = await navigator.mediaDevices.getUserMedia({
@@ -612,6 +680,8 @@ class CallService {
     _remoteVideoTrackCount = 0;
     _activeCallId = null;
     _remotePeerId = null;
+    _peerKnowsCall = false;
+    _endSentForCallId = null;
     incomingCall = null;
     _muted = false;
     _videoEnabled = false;
@@ -625,6 +695,10 @@ class CallService {
     } else {
       _ringTimer?.cancel();
       _ringTimer = null;
+    }
+    if (s != CallState.calling) {
+      _dialTimer?.cancel();
+      _dialTimer = null;
     }
     stateNotifier.value = s;
   }
@@ -656,8 +730,12 @@ class CallService {
       debugPrint('[CallService] ERROR: $msg');
     }
     onError?.call(msg);
+    _sendCallEnded(reason: 'error');
     _reset();
   }
+
+  @visibleForTesting
+  void debugFailActiveCall(String message) => _failActiveCall(message);
 
   void _failActiveCall(String message) {
     if (_state == CallState.idle || _state == CallState.ended) {
@@ -675,12 +753,12 @@ class CallService {
       return;
     }
     _iceConnectionTimer?.cancel();
-    _iceConnectionTimer = Timer(_iceConnectionTimeout, () {
-      if (_iceConnected || _pc == null) {
+    _iceConnectionTimer = Timer(iceConnectionTimeout, () {
+      if (_iceConnected || _state != CallState.connected) {
         return;
       }
       _debug(
-        'ICE connection timeout after ${_iceConnectionTimeout.inSeconds}s; TURN server may be required',
+        'ICE connection timeout after ${iceConnectionTimeout.inSeconds}s; TURN server may be required',
       );
       _failActiveCall(_callConnectionFailedMessage());
     });
@@ -701,6 +779,9 @@ class CallService {
       _failActiveCall(_callConnectionFailedMessage());
     });
   }
+
+  @visibleForTesting
+  void debugMarkIceConnected() => _markIceConnected();
 
   void _markIceConnected() {
     _callLog.markConnected();
