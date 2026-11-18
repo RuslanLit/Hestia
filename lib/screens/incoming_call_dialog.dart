@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // IncomingCallDialog — shown as a full-screen overlay when a call arrives.
 // Plays a ringtone while the dialog is open; stops on accept or reject.
@@ -9,49 +11,84 @@
 //      is already in the stack when the WebRTC stream arrives.
 // ─────────────────────────────────────────────────────────────────────────────
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:hestia/l10n/l10n.dart';
 import 'package:hestia/services/call_service.dart';
+import 'package:hestia/services/incoming_call_guard.dart';
+import 'package:hestia/services/ringtone_player.dart';
 import 'package:hestia/screens/call_screen.dart';
 import 'package:hestia/widgets/ui_kit.dart';
 import 'package:hestia/widgets/motion.dart';
 
 class IncomingCallDialog extends StatefulWidget {
   final IncomingCallInfo info;
-  const IncomingCallDialog({super.key, required this.info});
+
+  /// Replaceable in tests.
+  final RingtonePlayer? ringtone;
+
+  const IncomingCallDialog({super.key, required this.info, this.ringtone});
 
   @override
   State<IncomingCallDialog> createState() => _IncomingCallDialogState();
 }
 
 class _IncomingCallDialogState extends State<IncomingCallDialog> {
-  final _player = AudioPlayer();
+  late final RingtonePlayer _ringtone =
+      widget.ringtone ?? AssetRingtonePlayer();
+  late final IncomingCallGuard _guard;
+
+  // Set as soon as the user answers or declines, or the call ended by itself:
+  // the state changes that follow must not close the dialog a second time.
+  bool _closing = false;
 
   @override
   void initState() {
     super.initState();
-    _startRingtone();
-  }
-
-  Future<void> _startRingtone() async {
-    await _player.setReleaseMode(ReleaseMode.loop);
-    await _player.play(AssetSource('audio/ringtone.mp3'));
+    unawaited(_ringtone.start());
+    _guard = IncomingCallGuard(
+      state: CallService.instance.stateNotifier,
+      currentIncomingCallId: () => CallService.instance.incomingCall?.callId,
+      callId: widget.info.callId,
+      onEnded: _onCallEnded,
+    )..start();
+    // The call may already be over by the time the dialog is on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _guard.check());
   }
 
   Future<void> _stopRingtone() async {
-    await _player.stop();
+    await _ringtone.stop();
+  }
+
+  /// The call stopped ringing without the user: the caller hung up or
+  /// cancelled, it timed out, or another device answered. Silence it and
+  /// close the dialog, but only if it is still the top route (never pop
+  /// something that is on top of it).
+  void _onCallEnded() {
+    if (_closing) {
+      return;
+    }
+    _closing = true;
+    unawaited(_stopRingtone());
+    if (!mounted) {
+      return;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && route.isCurrent) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   void dispose() {
-    _player.stop();
-    _player.dispose();
+    _guard.dispose();
+    unawaited(_ringtone.stop());
+    unawaited(_ringtone.dispose());
     super.dispose();
   }
 
   // ── Reject ─────────────────────────────────────────────────────────────────
   void _onReject() {
     HestiaMotion.lightImpact();
+    _closing = true;
     _stopRingtone();
     CallService.instance.rejectCall();
     Navigator.of(context).pop();
@@ -66,6 +103,7 @@ class _IncomingCallDialogState extends State<IncomingCallDialog> {
   //      CallScreen is already visible and listening for state changes.
   void _onAccept() {
     HestiaMotion.lightImpact();
+    _closing = true;
     _stopRingtone();
 
     // Capture navigator reference synchronously — safe, no async gap yet

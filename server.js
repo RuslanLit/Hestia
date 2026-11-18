@@ -2657,6 +2657,17 @@ function relayCallSignal(ws, msg) {
   ) {
     const offer = pendingCallOffers.get(callId);
     pendingCallOffers.delete(callId);
+    if ((msg.type === 'call_accepted' || msg.type === 'call_rejected') &&
+        offer && offer.toUserId === sender.id) {
+      // The offer went to every device of this account. One of them answered
+      // or declined: the others must stop ringing (it is not a missed call).
+      sendToUser(sender.id, { type: 'call_handled_elsewhere', callId }, {
+        excludeSessionId: ws.sessionId,
+      });
+      sendPushToUser(sender.id, { type: 'call_answered_elsewhere', callId }, {
+        excludeSessionId: ws.sessionId,
+      });
+    }
     if (msg.type === 'call_ended' && offer && offer.fromUserId === sender.id) {
       // Caller hung up before an answer. The callee is online, but its phone
       // may also be ringing from the incoming-call push (app in background);

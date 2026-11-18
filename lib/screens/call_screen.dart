@@ -31,18 +31,21 @@ class _CallScreenState extends State<CallScreen> {
     if (callId != null) {
       unawaited(FirebasePushService.cancelIncomingCallNotification(callId));
     }
-    _call.onStateChange = (s) {
-      if (s == CallState.idle || s == CallState.ended) {
-        if (mounted) Navigator.of(context).pop();
-      } else {
-        if (mounted) setState(() {});
-      }
-    };
+    _call.stateNotifier.addListener(_onCallStateChanged);
+  }
+
+  void _onCallStateChanged() {
+    final s = _call.state;
+    if (s == CallState.idle || s == CallState.ended) {
+      if (mounted) Navigator.of(context).pop();
+    } else {
+      if (mounted) setState(() {});
+    }
   }
 
   @override
   void dispose() {
-    _call.onStateChange = null;
+    _call.stateNotifier.removeListener(_onCallStateChanged);
     super.dispose();
   }
 

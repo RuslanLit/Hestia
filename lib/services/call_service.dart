@@ -92,7 +92,22 @@ class CallService {
     _localStream?.getAudioTracks().forEach((t) => t.enabled = !_muted);
   }
 
-  void Function(CallState)? onStateChange;
+  /// Every listener (call screen, ringing dialog) hears each state change.
+  /// A single callback would be overwritten by whoever registered last.
+  final ValueNotifier<CallState> stateNotifier =
+      ValueNotifier<CallState>(CallState.idle);
+
+  /// How long an unanswered incoming call rings. The server keeps the offer
+  /// for the same time (45 s), so after this nobody can answer it anyway.
+  static const incomingRingTimeout = Duration(seconds: 45);
+  Duration ringTimeout = incomingRingTimeout;
+  Timer? _ringTimer;
+
+  /// Replaceable in tests: both touch the notifications plugin.
+  Future<void> Function(String callId) cancelCallNotification =
+      FirebasePushService.cancelIncomingCallNotification;
+  Future<void> Function(PushAction action) showMissedCall =
+      FirebasePushService.dismissIncomingCall;
   void Function(IncomingCallInfo)? onIncomingCall;
 
   /// Called instead of [onIncomingCall] for a call the user already accepted
@@ -356,6 +371,16 @@ class CallService {
         ));
         break;
 
+      case 'call_handled_elsewhere':
+        // Another device of this account answered or declined the call that
+        // is ringing here. Stop ringing; it is not a missed call.
+        final ringingHere = _state == CallState.incoming ? incomingCall : null;
+        if (ringingHere != null && ringingHere.callId == msg['callId']) {
+          _callLog.finish(CallEnd.rejectedByMe);
+          _reset(CallEnd.rejectedByMe);
+        }
+        break;
+
       case 'call_rejected':
         onError?.call('Call was rejected');
         _reset(CallEnd.rejectedByRemote);
@@ -368,7 +393,7 @@ class CallService {
         if (ringing != null && ringing.callId == msg['callId']) {
           // Hung up before we answered: stop a ringing push notification, if
           // one is showing, and leave a "missed call" notification.
-          unawaited(FirebasePushService.dismissIncomingCall(PushAction(
+          unawaited(showMissedCall(PushAction(
             type: PushActionType.callCancelled,
             requestId: ringing.callId,
             fromUserId: ringing.fromUserId,
@@ -560,6 +585,12 @@ class CallService {
   }
 
   void _reset([CallEnd reason = CallEnd.error]) {
+    final ringing = _state == CallState.incoming ? incomingCall : null;
+    if (ringing != null) {
+      // However the ringing ended (hang-up, reject, error, timeout), its
+      // notification and sound must not outlive it.
+      unawaited(cancelCallNotification(ringing.callId));
+    }
     final logged = _callLog.finish(reason);
     if (logged != null) {
       onCallLogged?.call(logged);
@@ -589,7 +620,33 @@ class CallService {
 
   void _setState(CallState s) {
     _state = s;
-    onStateChange?.call(s);
+    if (s == CallState.incoming) {
+      _startRingTimer();
+    } else {
+      _ringTimer?.cancel();
+      _ringTimer = null;
+    }
+    stateNotifier.value = s;
+  }
+
+  /// Nobody answered in time: stop ringing, drop the call locally, and leave
+  /// a missed-call entry and notification, as if the caller had hung up.
+  void _startRingTimer() {
+    _ringTimer?.cancel();
+    _ringTimer = Timer(ringTimeout, () {
+      final ringing = _state == CallState.incoming ? incomingCall : null;
+      if (ringing == null) {
+        return;
+      }
+      _debug('incoming call ${ringing.callId} timed out');
+      unawaited(showMissedCall(PushAction(
+        type: PushActionType.callCancelled,
+        requestId: ringing.callId,
+        fromUserId: ringing.fromUserId,
+        fromUsername: ringing.fromNickname,
+      )));
+      _reset(CallEnd.remoteHangup);
+    });
   }
 
   void _handleError(String msg) {

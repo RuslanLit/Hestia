@@ -395,6 +395,14 @@ class FirebasePushService implements PushService {
     // This runs in a background isolate that never went through app startup:
     // load the saved language, otherwise the texts would fall back to English.
     await LocaleService.instance.init();
+    if (message.data['type'] == 'call_answered_elsewhere') {
+      // Another device of this account took the call: just stop ringing here.
+      final callId = _clean(message.data['callId']);
+      if (callId != null) {
+        await cancelIncomingCallNotification(callId);
+      }
+      return;
+    }
     final action = _actionFromRemoteMessage(message);
     if (action == null) {
       return;
