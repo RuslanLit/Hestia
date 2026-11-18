@@ -14,8 +14,15 @@ const LISTEN_TARGET = process.env.PORT || process.env.SOCKET || process.env.LIST
 const PORT = /^\d+$/.test(LISTEN_TARGET) ? Number(LISTEN_TARGET) : LISTEN_TARGET;
 const DB_FILE = path.resolve(process.env.DB_FILE || path.join(__dirname, 'hestia.sqlite'));
 const PUBLIC_DIR = resolvePublicDir();
-const QUEUE_BLOB_DIR = path.join(__dirname, 'queue_blobs');
-const ATTACHMENT_BLOB_DIR = path.join(__dirname, 'attachment_blobs');
+// At startup the server deletes every file in these directories that its
+// database does not know. They are configurable so that a test (or a second
+// instance) with its own database can never touch another instance's files.
+const QUEUE_BLOB_DIR = path.resolve(
+  process.env.QUEUE_BLOB_DIR || path.join(__dirname, 'queue_blobs'),
+);
+const ATTACHMENT_BLOB_DIR = path.resolve(
+  process.env.ATTACHMENT_BLOB_DIR || path.join(__dirname, 'attachment_blobs'),
+);
 const OFFLINE_TTL_MS = Number(process.env.OFFLINE_TTL_MS || 7 * 24 * 60 * 60 * 1000);
 const MB = 1024 * 1024;
 const SAVE_DEBOUNCE_MS = Number(process.env.SAVE_DEBOUNCE_MS || 750);
