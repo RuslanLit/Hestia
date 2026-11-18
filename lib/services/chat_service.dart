@@ -218,6 +218,10 @@ class ChatService extends ChangeNotifier {
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
   bool _appInBackground = false;
+
+  // What the server is told about the app: 'foreground' only while it is on
+  // screen. The server pushes a message when no socket of ours is foreground.
+  String _clientAppState = 'foreground';
   // Auto-resend attempts per outgoing message id (this app session only).
   final Map<String, int> _resendAttempts = {};
   static const _maxAutoResendAttempts = 3;
@@ -365,6 +369,23 @@ class ChatService extends ChangeNotifier {
   /// detached there is nothing to show, and the phone's network is usually
   /// throttled, so scheduled retries only burn battery and spam timeouts. Push
   /// handling (syncAfterPush) still reconnects explicitly.
+  /// Tells the server whether the app is on screen. [state] is
+  /// 'foreground' or 'background'; it is also sent again after every login.
+  void setClientAppState(String state) {
+    if (state != 'foreground' && state != 'background') {
+      return;
+    }
+    _clientAppState = state;
+    _sendClientAppState();
+  }
+
+  void _sendClientAppState() {
+    if (!_isConnected) {
+      return;
+    }
+    _send({'type': 'client_app_state', 'state': _clientAppState});
+  }
+
   void setAppInBackground(bool inBackground) {
     if (_appInBackground == inBackground) {
       return;
@@ -1432,6 +1453,7 @@ class ChatService extends ChangeNotifier {
         _cancelReconnect();
         _setConnectionStatus(ServerConnectionStatus.connected);
         _logConnection('auth_ok received userId=${_shortId(user.userId)}');
+        _sendClientAppState();
         if (_authCompleter != null && !_authCompleter!.isCompleted) {
           _authCompleter!.complete(user);
           _authCompleter = null;

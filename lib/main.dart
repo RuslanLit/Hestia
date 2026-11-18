@@ -71,6 +71,12 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     await RetentionService.instance.init();
     await DiagnosticService.instance.init();
     await FirebasePushService.instance.init();
+    // The app can be started in the background (by a push): tell the server
+    // the right state from the first login on.
+    final startState = WidgetsBinding.instance.lifecycleState;
+    if (startState != null && startState != AppLifecycleState.resumed) {
+      _chat.setClientAppState('background');
+    }
     await ChatService.instance.init();
     if (!mounted) {
       return;
@@ -161,6 +167,11 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The server decides about push from this: a socket of a locked or
+    // backgrounded phone is open, but nobody sees what arrives on it.
+    _chat.setClientAppState(
+      state == AppLifecycleState.resumed ? 'foreground' : 'background',
+    );
     if (state == AppLifecycleState.resumed) {
       unawaited(_drainPendingPushActions());
       // The connection may have dropped while the app was in the background.

@@ -172,21 +172,35 @@ const presenceTimers = new Map();
 let saveTimer = null;
 let saveQueued = false;
 
+// LOG_LEVEL=debug adds a timestamp to every line, for measuring delays
+// (call -> push -> phone) from the log alone.
+function logStamp() {
+  return LOG_LEVEL === 'debug' ? `${new Date().toISOString()} ` : '';
+}
+
+// Detail that is only wanted when LOG_LEVEL=debug (e.g. successful pushes,
+// which are otherwise silent).
+function logTrace(message) {
+  if (LOG_LEVEL === 'debug') {
+    console.log(`${logStamp()}${message}`);
+  }
+}
+
 function logInfo(message) {
   if (LOG_LEVEL !== 'silent') {
-    console.log(message);
+    console.log(`${logStamp()}${message}`);
   }
 }
 
 function logWarn(message) {
   if (LOG_LEVEL !== 'silent') {
-    console.warn(message);
+    console.warn(`${logStamp()}${message}`);
   }
 }
 
 function logDebug(message) {
   if (LOG_LEVEL !== 'silent') {
-    console.log(message);
+    console.log(`${logStamp()}${message}`);
   }
 }
 
@@ -619,6 +633,37 @@ function isUserOnline(userId) {
   return userSockets(userId).length > 0;
 }
 
+// A phone that is locked or in the background keeps its socket open for a
+// while (it still answers pings), but nobody sees a message that arrives
+// there. Push is skipped only when some socket of the user reports that the
+// app is on screen. Old clients never report a state and count as foreground.
+function hasForegroundSocket(userId) {
+  return userSockets(userId).some((socket) => socket.appState !== 'background');
+}
+
+const APP_BACKGROUND_STATES = new Set(['background', 'paused', 'hidden', 'inactive', 'detached']);
+const APP_FOREGROUND_STATES = new Set(['foreground', 'resumed', 'active']);
+
+function updateClientAppState(ws, msg) {
+  const raw = String(msg.state || '').trim().toLowerCase();
+  let next = null;
+  if (APP_BACKGROUND_STATES.has(raw)) {
+    next = 'background';
+  } else if (APP_FOREGROUND_STATES.has(raw)) {
+    next = 'foreground';
+  }
+  if (!next) {
+    return;
+  }
+  const previous = ws.appState || 'foreground';
+  ws.appState = next;
+  if (previous !== next) {
+    logTrace(
+      `[debug] app state userId=${ws.userId} sessionId=${ws.sessionId || 'none'} ${previous}->${next}`,
+    );
+  }
+}
+
 function sendToUser(userId, payload, options = {}) {
   let delivered = 0;
   for (const socket of userSockets(userId)) {
@@ -687,7 +732,7 @@ function requeueUnacked(ws) {
   if (requeued > 0) {
     logInfo(`[queue] requeued ${requeued} unacked messages for ${ws.userId}`);
   }
-  if (latest && !isUserOnline(ws.userId)) {
+  if (latest && !hasForegroundSocket(ws.userId)) {
     sendPushToUser(ws.userId, pushPayloadForMessage(latest));
   }
 }
@@ -1923,8 +1968,15 @@ function sendPushToUser(userId, payload, options = {}) {
       session.pushProvider === 'fcm' &&
       typeof session.pushToken === 'string' &&
       session.pushToken.length > 0);
+  logTrace(
+    `[push] sending type=${payload?.type || 'unknown'} userId=${userId} sessions=${sessions.length}`,
+  );
   for (const session of sessions) {
-    sendFcmDataMessage(session.pushToken, payload).catch((error) => {
+    sendFcmDataMessage(session.pushToken, payload).then((sent) => {
+      logTrace(
+        `[push] ${sent ? 'accepted by FCM' : 'not sent (FCM not configured)'} type=${payload?.type || 'unknown'} userId=${userId} device=${session.deviceId || 'unknown'}`,
+      );
+    }).catch((error) => {
       logWarn(`[push] send failed for ${userId}/${session.deviceId}: ${error.message}`);
     });
   }
@@ -2020,7 +2072,7 @@ function sendContactRequest(ws, msg) {
     type: 'contact_request',
     request: requestDto(request),
   });
-  if (delivered === 0) {
+  if (!hasForegroundSocket(recipient.id)) {
     sendPushToUser(recipient.id, pushPayloadForContactRequest(request));
   }
   logDebug(
@@ -2458,7 +2510,9 @@ function relayMessage(ws, msg) {
     });
   }
   const deliveredCount = sendToUserTracked(recipient.id, payload);
-  if (deliveredCount === 0) {
+  // The message also goes into every open socket, but a socket of a locked
+  // phone is not a person looking at it: push unless the app is on screen.
+  if (!hasForegroundSocket(recipient.id)) {
     sendPushToUser(recipient.id, pushPayloadForMessage(payload));
   }
   logDebug(
@@ -3140,6 +3194,7 @@ server.on('upgrade', (req, socket, head) => {
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
+  ws.appState = 'foreground';
   // Without an 'error' listener any malformed or oversized frame from a client
   // throws an unhandled 'error' event and crashes the whole server process.
   // The ws library closes the socket itself; we only log it.
@@ -3249,6 +3304,10 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'delivery_ack') {
       return ackDelivery(String(msg.id || ''), ws.userId);
+    }
+
+    if (msg.type === 'client_app_state') {
+      return updateClientAppState(ws, msg);
     }
 
     if (msg.type === 'message') {
