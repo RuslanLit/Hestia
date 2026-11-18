@@ -616,6 +616,38 @@ class AppLocalizationsCs extends AppLocalizations {
   String get openDownloadPage => 'Otevřít stránku stažení';
 
   @override
+  String get about => 'O aplikaci';
+
+  @override
+  String get checkForUpdates => 'Zkontrolovat aktualizace';
+
+  @override
+  String get alreadyLatestVersion => 'Už máte nejnovější verzi.';
+
+  @override
+  String get unableToCheckUpdates => 'Aktualizace se nepodařilo zkontrolovat.';
+
+  @override
+  String get updatesUnsupported =>
+      'Aktualizace zatím nejsou na této platformě podporovány.';
+
+  @override
+  String currentVersionLabel(Object version) {
+    return 'Aktuální verze: $version';
+  }
+
+  @override
+  String latestVersionLabel(Object version) {
+    return 'Nejnovější verze: $version';
+  }
+
+  @override
+  String get changelog => 'Seznam změn';
+
+  @override
+  String get download => 'Stáhnout';
+
+  @override
   String get languageEnglish => 'English';
 
   @override

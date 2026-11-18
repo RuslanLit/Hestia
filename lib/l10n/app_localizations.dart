@@ -1218,6 +1218,60 @@ abstract class AppLocalizations {
   /// **'Open download page'**
   String get openDownloadPage;
 
+  /// No description provided for @about.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get about;
+
+  /// No description provided for @checkForUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get checkForUpdates;
+
+  /// No description provided for @alreadyLatestVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have the latest version.'**
+  String get alreadyLatestVersion;
+
+  /// No description provided for @unableToCheckUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to check for updates.'**
+  String get unableToCheckUpdates;
+
+  /// No description provided for @updatesUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates are not supported on this platform yet.'**
+  String get updatesUnsupported;
+
+  /// No description provided for @currentVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version: {version}'**
+  String currentVersionLabel(Object version);
+
+  /// No description provided for @latestVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest version: {version}'**
+  String latestVersionLabel(Object version);
+
+  /// No description provided for @changelog.
+  ///
+  /// In en, this message translates to:
+  /// **'Changelog'**
+  String get changelog;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
+
   /// No description provided for @languageEnglish.
   ///
   /// In en, this message translates to:

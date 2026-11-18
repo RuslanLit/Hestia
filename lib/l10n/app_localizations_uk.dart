@@ -618,6 +618,38 @@ class AppLocalizationsUk extends AppLocalizations {
   String get openDownloadPage => 'Відкрити сторінку завантаження';
 
   @override
+  String get about => 'Про застосунок';
+
+  @override
+  String get checkForUpdates => 'Перевірити оновлення';
+
+  @override
+  String get alreadyLatestVersion => 'У вас уже остання версія.';
+
+  @override
+  String get unableToCheckUpdates => 'Не вдалося перевірити оновлення.';
+
+  @override
+  String get updatesUnsupported =>
+      'Оновлення на цій платформі поки не підтримуються.';
+
+  @override
+  String currentVersionLabel(Object version) {
+    return 'Поточна версія: $version';
+  }
+
+  @override
+  String latestVersionLabel(Object version) {
+    return 'Остання версія: $version';
+  }
+
+  @override
+  String get changelog => 'Зміни';
+
+  @override
+  String get download => 'Завантажити';
+
+  @override
   String get languageEnglish => 'English';
 
   @override

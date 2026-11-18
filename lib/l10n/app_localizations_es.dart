@@ -625,6 +625,39 @@ class AppLocalizationsEs extends AppLocalizations {
   String get openDownloadPage => 'Abrir página de descarga';
 
   @override
+  String get about => 'Acerca de';
+
+  @override
+  String get checkForUpdates => 'Buscar actualizaciones';
+
+  @override
+  String get alreadyLatestVersion => 'Ya tienes la última versión.';
+
+  @override
+  String get unableToCheckUpdates =>
+      'No se pudieron comprobar las actualizaciones.';
+
+  @override
+  String get updatesUnsupported =>
+      'Las actualizaciones aún no son compatibles con esta plataforma.';
+
+  @override
+  String currentVersionLabel(Object version) {
+    return 'Versión actual: $version';
+  }
+
+  @override
+  String latestVersionLabel(Object version) {
+    return 'Última versión: $version';
+  }
+
+  @override
+  String get changelog => 'Cambios';
+
+  @override
+  String get download => 'Descargar';
+
+  @override
   String get languageEnglish => 'English';
 
   @override
