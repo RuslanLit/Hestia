@@ -37,7 +37,9 @@ class AppBackground extends StatelessWidget {
         decoration: BoxDecoration(
           color: _overlayColor(context, settings.type),
         ),
-        child: child,
+        // ListTile and InkWell paint on the nearest Material; without this one
+        // the tinted DecoratedBox above would hide their background and ink.
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
