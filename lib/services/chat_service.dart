@@ -1799,9 +1799,11 @@ class ChatService extends ChangeNotifier {
         );
         return null;
       }
+      // response.body decodes the whole payload each time it is read, so only
+      // look at it for error responses, never for a large 200 body.
       DiagnosticService.instance.log(
         'attachment download status=${response.statusCode} blobId=$blobId '
-        'message=${_serverErrorMessage(response.body) ?? ''}',
+        'message=${response.statusCode == 200 ? '' : _serverErrorMessage(response.body) ?? ''}',
       );
       if (response.statusCode == 200) {
         return response.body;

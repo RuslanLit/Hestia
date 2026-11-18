@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'attachment_crypto.dart' as attachment_crypto;
 
 class CryptoService {
   CryptoService._();
@@ -114,6 +115,8 @@ class CryptoService {
     return '$_messagePrefix${base64Encode(utf8.encode(payload))}';
   }
 
+  /// Key agreement happens here; base64, AES and HMAC over the (possibly very
+  /// large) attachment run in a background isolate.
   Future<String> encryptAttachment({
     required String fileName,
     required String kind,
@@ -122,21 +125,24 @@ class CryptoService {
     required String recipientPublicKeyBase64,
     Map<String, dynamic>? messageMetadata,
   }) async {
-    final plaintext = jsonEncode({
-      'name': fileName,
-      'kind': kind,
-      'sizeBytes': sizeBytes,
-      'base64': base64Encode(bytes),
-      if (messageMetadata != null) 'messageMetadata': messageMetadata,
-    });
+    await _ensureIdentityKey();
 
-    final payload = await _encryptPayload(
-      plaintext: Uint8List.fromList(utf8.encode(plaintext)),
-      recipientPublicKeyBase64: recipientPublicKeyBase64,
-      macLabel: 'Hestia attachment v1',
+    final recipientPublicKey = _decodePublicKey(recipientPublicKeyBase64);
+    final keyMaterial = _deriveConversationKeys(recipientPublicKey);
+    return attachment_crypto.sealAttachment(
+      attachment_crypto.AttachmentSealRequest(
+        encryptionKey: keyMaterial.encryptionKey,
+        macKey: keyMaterial.macKey,
+        iv: _secureBytes(16),
+        senderPublicKey: _publicKeyBase64!,
+        recipientPublicKey: recipientPublicKeyBase64,
+        fileName: fileName,
+        kind: kind,
+        sizeBytes: sizeBytes,
+        bytes: bytes,
+        messageMetadata: messageMetadata,
+      ),
     );
-
-    return '$_attachmentPrefix${base64Encode(utf8.encode(payload))}';
   }
 
   /// [expectedSenderPublicKey] is the key we know for the contact the server
@@ -207,105 +213,38 @@ class CryptoService {
     }
 
     try {
-      final encoded = value.substring(_attachmentPrefix.length);
-      final plaintext = await _decryptPayload(
-        payloadJson: utf8.decode(base64Decode(encoded)),
-        macLabel: 'Hestia attachment v1',
-        expectedSenderPublicKey: expectedSenderPublicKey,
+      await _ensureIdentityKey();
+      final header = await attachment_crypto.readAttachmentHeader(value);
+      if (header == null) {
+        return null;
+      }
+      if (expectedSenderPublicKey != null &&
+          header.senderPublicKey != expectedSenderPublicKey) {
+        throw StateError('Encrypted payload has an unexpected sender key');
+      }
+      final keyMaterial = _deriveConversationKeys(
+        _decodePublicKey(header.senderPublicKey),
       );
-      final json = jsonDecode(utf8.decode(plaintext)) as Map<String, dynamic>;
-      final data = base64Decode(json['base64'] as String);
+      final opened = await attachment_crypto.openAttachment(
+        attachment_crypto.AttachmentOpenRequest(
+          value: value,
+          encryptionKey: keyMaterial.encryptionKey,
+          macKey: keyMaterial.macKey,
+          ownPublicKey: _publicKeyBase64!,
+        ),
+      );
 
       return DecryptedAttachmentData(
-        name: json['name'] as String? ?? 'attachment.bin',
-        kind: json['kind'] as String? ?? 'document',
-        sizeBytes: json['sizeBytes'] as int? ?? data.length,
-        bytes: Uint8List.fromList(data),
-        messageMetadata: json['messageMetadata'] is Map
-            ? Map<String, dynamic>.from(json['messageMetadata'] as Map)
-            : null,
+        name: opened.name,
+        kind: opened.kind,
+        sizeBytes: opened.sizeBytes,
+        bytes: opened.bytes,
+        messageMetadata: opened.messageMetadata,
       );
     } catch (error) {
       debugPrint('[CryptoService] decryptAttachment failed: $error');
       return null;
     }
-  }
-
-  Future<String> _encryptPayload({
-    required Uint8List plaintext,
-    required String recipientPublicKeyBase64,
-    required String macLabel,
-  }) async {
-    await _ensureIdentityKey();
-
-    final recipientPublicKey = _decodePublicKey(recipientPublicKeyBase64);
-    final keyMaterial = _deriveConversationKeys(recipientPublicKey);
-    final iv = _secureBytes(16);
-    final ciphertext = _aesCbc(
-      encrypt: true,
-      key: keyMaterial.encryptionKey,
-      iv: iv,
-      input: plaintext,
-    );
-
-    final macInput = _concat([
-      utf8.encode(macLabel),
-      iv,
-      ciphertext,
-      utf8.encode(_publicKeyBase64!),
-      utf8.encode(recipientPublicKeyBase64),
-    ]);
-    final mac = _hmacSha256(keyMaterial.macKey, macInput);
-
-    return jsonEncode({
-      'senderPublicKey': _publicKeyBase64,
-      'recipientPublicKey': recipientPublicKeyBase64,
-      'iv': base64Encode(iv),
-      'ciphertext': base64Encode(ciphertext),
-      'mac': base64Encode(mac),
-    });
-  }
-
-  Future<Uint8List> _decryptPayload({
-    required String payloadJson,
-    required String macLabel,
-    String? expectedSenderPublicKey,
-  }) async {
-    await _ensureIdentityKey();
-
-    final payload = jsonDecode(payloadJson) as Map<String, dynamic>;
-    final senderPublicKeyBase64 = payload['senderPublicKey'] as String;
-    if (expectedSenderPublicKey != null &&
-        senderPublicKeyBase64 != expectedSenderPublicKey) {
-      throw StateError('Encrypted payload has an unexpected sender key');
-    }
-    final recipientPublicKeyBase64 =
-        payload['recipientPublicKey'] as String? ?? _publicKeyBase64!;
-    final iv = base64Decode(payload['iv'] as String);
-    final ciphertext = base64Decode(payload['ciphertext'] as String);
-    final mac = base64Decode(payload['mac'] as String);
-
-    final senderPublicKey = _decodePublicKey(senderPublicKeyBase64);
-    final keyMaterial = _deriveConversationKeys(senderPublicKey);
-    final macInput = _concat([
-      utf8.encode(macLabel),
-      iv,
-      ciphertext,
-      utf8.encode(senderPublicKeyBase64),
-      utf8.encode(recipientPublicKeyBase64),
-    ]);
-    final expectedMac = _hmacSha256(keyMaterial.macKey, macInput);
-
-    if (!_constantTimeEquals(mac, expectedMac)) {
-      throw StateError('Encrypted payload verification failed');
-    }
-
-    return _aesCbc(
-      encrypt: false,
-      key: keyMaterial.encryptionKey,
-      iv: Uint8List.fromList(iv),
-      input: Uint8List.fromList(ciphertext),
-    );
   }
 
   Future<void> _ensureIdentityKey() async {
