@@ -1011,16 +1011,20 @@ class _MessageBubble extends StatelessWidget {
                         color: scheme.onSurface.withValues(alpha: 0.65),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        message.forwardedFromSenderName == null
-                            ? context.l10n.forwarded
-                            : context.l10n.forwardedFrom(
-                                message.forwardedFromSenderName!,
-                              ),
-                        style: TextStyle(
-                          color: scheme.onSurface.withValues(alpha: 0.65),
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
+                      Flexible(
+                        child: Text(
+                          message.forwardedFromSenderName == null
+                              ? context.l10n.forwarded
+                              : context.l10n.forwardedFrom(
+                                  message.forwardedFromSenderName!,
+                                ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurface.withValues(alpha: 0.65),
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                          ),
                         ),
                       ),
                     ],

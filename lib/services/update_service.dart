@@ -306,7 +306,13 @@ class _UpdateDialog extends StatelessWidget {
       title: Row(children: [
         Icon(Icons.system_update, color: theme.colorScheme.primary),
         const SizedBox(width: 8),
-        Text(l10n.updateAvailable),
+        Expanded(
+          child: Text(
+            l10n.updateAvailable,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
