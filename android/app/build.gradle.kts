@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -11,6 +13,31 @@ plugins {
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
+
+val releaseKeyPropertiesFile = rootProject.file("key.properties")
+val releaseKeyProperties = Properties()
+val hasReleaseKeyProperties = releaseKeyPropertiesFile.exists()
+
+if (hasReleaseKeyProperties) {
+    releaseKeyPropertiesFile.inputStream().use { releaseKeyProperties.load(it) }
+}
+
+fun signingValue(name: String, envName: String): String? =
+    (releaseKeyProperties.getProperty(name) ?: System.getenv(envName))
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile = signingValue("storeFile", "HESTIA_ANDROID_STORE_FILE")
+val releaseStorePassword =
+    signingValue("storePassword", "HESTIA_ANDROID_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "HESTIA_ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "HESTIA_ANDROID_KEY_PASSWORD")
+val hasCompleteReleaseSigning =
+    hasReleaseKeyProperties &&
+        releaseStoreFile != null &&
+        releaseStorePassword != null &&
+        releaseKeyAlias != null &&
+        releaseKeyPassword != null
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
@@ -30,9 +57,19 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    signingConfigs {
+        if (hasCompleteReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     defaultConfig {
-        // Replace this with an owned id before public store distribution.
-        applicationId = "com.example.hestia"
+        applicationId = "site.hestiachat.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -50,10 +87,29 @@ android {
             ndk {
                 debugSymbolLevel = "NONE"
             }
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasCompleteReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val releaseTaskRequested = allTasks.any { task ->
+        val name = task.name.lowercase()
+        name.contains("release") &&
+            (name.startsWith("assemble") ||
+                name.startsWith("bundle") ||
+                name.startsWith("package"))
+    }
+    if (releaseTaskRequested && !hasReleaseKeyProperties) {
+        throw GradleException("Missing android/key.properties for release signing")
+    }
+    if (releaseTaskRequested && hasReleaseKeyProperties && !hasCompleteReleaseSigning) {
+        throw GradleException(
+            "Incomplete android/key.properties for release signing. " +
+                "Required keys: storeFile, storePassword, keyAlias, keyPassword"
+        )
     }
 }
 

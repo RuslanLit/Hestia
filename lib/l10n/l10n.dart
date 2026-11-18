@@ -378,6 +378,87 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Download-Seite öffnen',
         en: 'Open download page',
       );
+  String get about => _extra(
+        uk: 'Про застосунок',
+        ru: 'О приложении',
+        pl: 'O aplikacji',
+        es: 'Acerca de',
+        cs: 'O aplikaci',
+        de: 'Über die App',
+        en: 'About',
+      );
+  String get checkForUpdates => _extra(
+        uk: 'Перевірити оновлення',
+        ru: 'Проверить обновления',
+        pl: 'Sprawdź aktualizacje',
+        es: 'Buscar actualizaciones',
+        cs: 'Zkontrolovat aktualizace',
+        de: 'Nach Updates suchen',
+        en: 'Check for updates',
+      );
+  String get alreadyLatestVersion => _extra(
+        uk: 'У вас уже остання версія.',
+        ru: 'У вас уже установлена последняя версия.',
+        pl: 'Masz już najnowszą wersję.',
+        es: 'Ya tienes la última versión.',
+        cs: 'Už máte nejnovější verzi.',
+        de: 'Du hast bereits die neueste Version.',
+        en: 'You already have the latest version.',
+      );
+  String get unableToCheckUpdates => _extra(
+        uk: 'Не вдалося перевірити оновлення.',
+        ru: 'Не удалось проверить обновления.',
+        pl: 'Nie można sprawdzić aktualizacji.',
+        es: 'No se pudieron comprobar las actualizaciones.',
+        cs: 'Aktualizace se nepodařilo zkontrolovat.',
+        de: 'Updates konnten nicht geprüft werden.',
+        en: 'Unable to check for updates.',
+      );
+  String get updatesUnsupported => _extra(
+        uk: 'Оновлення на цій платформі поки не підтримуються.',
+        ru: 'Обновления на этой платформе пока не поддерживаются.',
+        pl: 'Aktualizacje nie są jeszcze obsługiwane na tej platformie.',
+        es: 'Las actualizaciones aún no son compatibles con esta plataforma.',
+        cs: 'Aktualizace zatím nejsou na této platformě podporovány.',
+        de: 'Updates werden auf dieser Plattform noch nicht unterstützt.',
+        en: 'Updates are not supported on this platform yet.',
+      );
+  String currentVersionLabel(String version) => _extra(
+        uk: 'Поточна версія: $version',
+        ru: 'Текущая версия: $version',
+        pl: 'Obecna wersja: $version',
+        es: 'Versión actual: $version',
+        cs: 'Aktuální verze: $version',
+        de: 'Aktuelle Version: $version',
+        en: 'Current version: $version',
+      );
+  String latestVersionLabel(String version) => _extra(
+        uk: 'Остання версія: $version',
+        ru: 'Последняя версия: $version',
+        pl: 'Najnowsza wersja: $version',
+        es: 'Última versión: $version',
+        cs: 'Nejnovější verze: $version',
+        de: 'Neueste Version: $version',
+        en: 'Latest version: $version',
+      );
+  String get changelog => _extra(
+        uk: 'Зміни',
+        ru: 'Что изменилось',
+        pl: 'Lista zmian',
+        es: 'Cambios',
+        cs: 'Seznam změn',
+        de: 'Änderungen',
+        en: 'Changelog',
+      );
+  String get download => _extra(
+        uk: 'Завантажити',
+        ru: 'Скачать',
+        pl: 'Pobierz',
+        es: 'Descargar',
+        cs: 'Stáhnout',
+        de: 'Herunterladen',
+        en: 'Download',
+      );
 
   String localizeError(Object error) {
     final raw = error.toString().trim();

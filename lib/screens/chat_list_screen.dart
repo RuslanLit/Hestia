@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +13,7 @@ import '../services/locale_service.dart';
 import '../services/micro_onboarding_service.dart';
 import '../services/retention_service.dart';
 import '../services/theme_service.dart';
+import '../services/update_service.dart' as update_service;
 import '../services/background_service.dart';
 import '../models/background_settings.dart';
 import '../widgets/app_background.dart';
@@ -308,6 +310,22 @@ class _ChatListScreenState extends State<ChatListScreen>
     );
   }
 
+  Future<void> _showAbout() async {
+    _logUpdateUi('about screen opened source=chat_list');
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const _AboutDialog(),
+    );
+  }
+
+  void _handleMobileSettingsSelection(String value) {
+    _logUpdateUi('settings item selected value=$value layout=mobile');
+    switch (value) {
+      case 'about':
+        unawaited(_showAbout());
+    }
+  }
+
   Future<void> _editLanguage() async {
     await showDialog<void>(
       context: context,
@@ -455,6 +473,11 @@ class _ChatListScreenState extends State<ChatListScreen>
             icon: Icons.bug_report_outlined,
           ),
           _MotionIconButton(
+            onPressed: _showAbout,
+            tooltip: l10n.about,
+            icon: Icons.info_outline,
+          ),
+          _MotionIconButton(
             onPressed: _editLanguage,
             tooltip: l10n.language,
             icon: Icons.language,
@@ -468,6 +491,20 @@ class _ChatListScreenState extends State<ChatListScreen>
             onPressed: _editServer,
             tooltip: l10n.server,
             icon: Icons.dns_outlined,
+          ),
+          PopupMenuButton<String>(
+            tooltip: l10n.settings,
+            icon: const Icon(Icons.more_vert),
+            onOpened: () {
+              _logUpdateUi('settings screen opened layout=mobile');
+            },
+            onSelected: _handleMobileSettingsSelection,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'about',
+                child: Text(context.l10n.about),
+              ),
+            ],
           ),
         ],
         bottom: TabBar(
@@ -572,6 +609,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                             onBackup: _showBackup,
                             onDevices: _showDevices,
                             onDiagnostics: _showDiagnostics,
+                            onAbout: _showAbout,
                             onLanguage: _editLanguage,
                             onTheme: _editTheme,
                             onServer: _editServer,
@@ -832,6 +870,7 @@ class _DesktopLeftHeader extends StatelessWidget {
   final VoidCallback onBackup;
   final VoidCallback onDevices;
   final VoidCallback onDiagnostics;
+  final VoidCallback onAbout;
   final VoidCallback onLanguage;
   final VoidCallback onTheme;
   final VoidCallback onServer;
@@ -845,6 +884,7 @@ class _DesktopLeftHeader extends StatelessWidget {
     required this.onBackup,
     required this.onDevices,
     required this.onDiagnostics,
+    required this.onAbout,
     required this.onLanguage,
     required this.onTheme,
     required this.onServer,
@@ -901,7 +941,13 @@ class _DesktopLeftHeader extends StatelessWidget {
                 PopupMenuButton<String>(
                   tooltip: context.l10n.settings,
                   icon: const Icon(Icons.more_vert),
+                  onOpened: () {
+                    _logUpdateUi('settings screen opened layout=desktop');
+                  },
                   onSelected: (value) {
+                    _logUpdateUi(
+                      'settings item selected value=$value layout=desktop',
+                    );
                     switch (value) {
                       case 'privacy':
                         onPrivacy();
@@ -911,6 +957,8 @@ class _DesktopLeftHeader extends StatelessWidget {
                         onDevices();
                       case 'diagnostics':
                         onDiagnostics();
+                      case 'about':
+                        onAbout();
                       case 'language':
                         onLanguage();
                       case 'theme':
@@ -935,6 +983,10 @@ class _DesktopLeftHeader extends StatelessWidget {
                     const PopupMenuItem(
                       value: 'diagnostics',
                       child: Text('Diagnostics'),
+                    ),
+                    PopupMenuItem(
+                      value: 'about',
+                      child: Text(context.l10n.about),
                     ),
                     PopupMenuItem(
                       value: 'language',
@@ -1020,6 +1072,78 @@ class _DesktopEmptyChatPane extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _AboutDialog extends StatelessWidget {
+  const _AboutDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final updatesSupported = update_service.updateChecksSupported;
+    final hiddenReason = updatesSupported
+        ? ''
+        : 'unsupported_platform platform=${_updateUiPlatformLabel()}';
+    _logUpdateUi('platform detected ${_updateUiPlatformLabel()}');
+    _logUpdateUi(
+      'update section visible=$updatesSupported'
+      '${hiddenReason.isEmpty ? '' : ' reason hidden=$hiddenReason'}',
+    );
+
+    return AlertDialog(
+      title: Text(l10n.about),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.forum_outlined),
+              title: Text(l10n.appName),
+              subtitle: Text(AppConfig.host),
+            ),
+            const Divider(height: 20),
+            if (updatesSupported)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.system_update),
+                title: Text(l10n.checkForUpdates),
+                onTap: () => update_service.checkForUpdate(context),
+              )
+            else
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: false,
+                leading: const Icon(Icons.system_update_disabled),
+                title: const Text('Update feature unavailable'),
+                subtitle: Text(hiddenReason),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.close),
+        ),
+      ],
+    );
+  }
+}
+
+String _updateUiPlatformLabel() {
+  if (kIsWeb) {
+    return 'web release=$kReleaseMode';
+  }
+  return '${defaultTargetPlatform.name} release=$kReleaseMode';
+}
+
+void _logUpdateUi(String message) {
+  if (kDebugMode) {
+    debugPrint('[UpdateUI] $message');
   }
 }
 

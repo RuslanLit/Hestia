@@ -7,7 +7,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check storage/sqlite_store.js && node --check ecosystem.config.js"
+    "check": "node --check server.js && node --check storage/sqlite_store.js && node --check ecosystem.config.js",
+    "check:release-signing": "node scripts/check_release_signing.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

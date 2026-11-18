@@ -2,9 +2,7 @@
 // Checks for a new app version and prompts the user to update.
 //
 // Platforms:
-//   Android  → downloads APK and launches installer
-//   iOS      → shows "update via TestFlight / App Store" message
-//   Web/Desktop → shows dialog with a link to open manually
+//   Android → manual metadata check only; no in-app APK download/install.
 //
 // Nothing in this file touches existing chat logic.
 
@@ -14,8 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:open_file/open_file.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
@@ -50,9 +46,7 @@ class _VersionInfo {
 
   factory _VersionInfo.fromJson(Map<String, dynamic> j) {
     final platforms = j['platforms'];
-    final platform = platforms is Map<String, dynamic>
-        ? platforms[_currentPlatformKey()]
-        : null;
+    final platform = _platformMetadata(platforms);
     final platformMap =
         platform is Map<String, dynamic> ? platform : <String, dynamic>{};
     final available = platformMap['available'];
@@ -64,7 +58,8 @@ class _VersionInfo {
       version: j['version'] as String? ?? '',
       build: (j['build'] as Object?)?.toString() ?? '',
       apkUrl: legacyApkUrl,
-      downloadUrl: platformUrl ?? legacyDownloadUrl,
+      downloadUrl:
+          platformUrl?.ifNotEmpty ?? legacyApkUrl.ifNotEmpty ?? legacyDownloadUrl,
       notes: j['notes'] as String? ??
           j['releaseNotesUrl'] as String? ??
           j['release_notes_url'] as String? ??
@@ -118,6 +113,41 @@ String _currentPlatformKey() {
   return 'webStatic';
 }
 
+Map<String, dynamic>? _platformMetadata(Object? platforms) {
+  if (platforms is! Map<String, dynamic>) {
+    return null;
+  }
+  final direct = platforms[_currentPlatformKey()];
+  if (direct is Map<String, dynamic>) {
+    return direct;
+  }
+  if (!kIsWeb && Platform.isAndroid) {
+    for (final key in const [
+      'androidArm64',
+      'android',
+      'androidArmv7',
+      'androidX64',
+    ]) {
+      final item = platforms[key];
+      if (item is Map<String, dynamic> && item['recommended'] == true) {
+        return item;
+      }
+    }
+    for (final key in const [
+      'androidArm64',
+      'android',
+      'androidArmv7',
+      'androidX64',
+    ]) {
+      final item = platforms[key];
+      if (item is Map<String, dynamic> && item['available'] == true) {
+        return item;
+      }
+    }
+  }
+  return null;
+}
+
 String _legacyDownloadUrl(Map<String, dynamic> j) {
   if (kIsWeb) {
     return j['web_url'] as String? ?? j['downloads_url'] as String? ?? '';
@@ -138,72 +168,140 @@ String _legacyDownloadUrl(Map<String, dynamic> j) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Public entry point
-// Call this once from AppShell.initState() after the first frame.
-// It is fully self-contained — shows its own dialog, never throws.
-// ─────────────────────────────────────────────────────────────────────────────
+bool get updateChecksSupported => !kIsWeb && Platform.isAndroid;
+
 Future<void> checkForUpdate(BuildContext context) async {
+  _log('manual check started');
+  if (!updateChecksSupported) {
+    _log('check failed reason=unsupported_platform');
+    if (context.mounted) {
+      await _showMessageDialog(
+        context,
+        title: context.l10n.checkForUpdates,
+        message: context.l10n.updatesUnsupported,
+      );
+    }
+    return;
+  }
+
   try {
-    // 1. Fetch version manifest
     final response = await http
         .get(Uri.parse(_kVersionUrl))
         .timeout(const Duration(seconds: 8));
 
-    if (response.statusCode != 200) return; // server not reachable — silent
+    if (response.statusCode != 200) {
+      _log('check failed reason=http_status_${response.statusCode}');
+      if (context.mounted) {
+        await _showUnableToCheckDialog(context);
+      }
+      return;
+    }
+    _log('latest.json fetched status=${response.statusCode}');
+
     final info = _VersionInfo.fromJson(
         jsonDecode(response.body) as Map<String, dynamic>);
 
-    // 2. Get current app version
     final pkg = await PackageInfo.fromPlatform();
-    final current = pkg.version; // e.g. "1.0.1"
+    final current = pkg.version;
+    final updateAvailable = _isNewerRelease(
+      info.version,
+      info.build,
+      current,
+      pkg.buildNumber,
+    );
+    _log(
+      'version comparison current=$current+${pkg.buildNumber} '
+      'latest=${info.version}+${info.build} updateAvailable=$updateAvailable',
+    );
+    _log('update available $updateAvailable');
 
-    if (!_isNewerRelease(info.version, info.build, current, pkg.buildNumber)) {
-      return; // already up to date
-    }
     if (!info.platformAvailable) {
-      debugPrint(
-        '[UpdateService] update not available for this platform: '
-        '${info.unavailableReason}',
+      _log(
+        'check failed reason=platform_unavailable '
+        'detail=${info.unavailableReason}',
       );
+      if (context.mounted) {
+        await _showMessageDialog(
+          context,
+          title: context.l10n.checkForUpdates,
+          message: context.l10n.updatesUnsupported,
+        );
+      }
       return;
     }
 
-    // 3. Show update dialog (must still be mounted)
-    if (!context.mounted) return;
-    await _showUpdateDialog(context, info);
+    _log('download URL selected ${_safeUrlForLog(info.downloadUrl)}');
+    if (!context.mounted) {
+      return;
+    }
+    if (!updateAvailable) {
+      await _showMessageDialog(
+        context,
+        title: context.l10n.checkForUpdates,
+        message: context.l10n.alreadyLatestVersion,
+      );
+      return;
+    }
+    await _showUpdateDialog(context, info, pkg);
   } catch (e) {
-    // Network unavailable, JSON malformed, etc. — never crash the app.
-    debugPrint('[UpdateService] check failed: $e');
+    _log('check failed reason=${e.runtimeType}');
+    if (context.mounted) {
+      await _showUnableToCheckDialog(context);
+    }
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Update dialog
 // ─────────────────────────────────────────────────────────────────────────────
-Future<void> _showUpdateDialog(BuildContext context, _VersionInfo info) {
+Future<void> _showUpdateDialog(
+  BuildContext context,
+  _VersionInfo info,
+  PackageInfo current,
+) {
   return showDialog<void>(
     context: context,
     barrierDismissible: true,
-    builder: (ctx) => _UpdateDialog(info: info),
+    builder: (ctx) => _UpdateDialog(info: info, current: current),
   );
 }
 
-class _UpdateDialog extends StatefulWidget {
-  final _VersionInfo info;
-  const _UpdateDialog({required this.info});
+Future<void> _showUnableToCheckDialog(BuildContext context) => _showMessageDialog(
+      context,
+      title: context.l10n.checkForUpdates,
+      message: context.l10n.unableToCheckUpdates,
+    );
 
-  @override
-  State<_UpdateDialog> createState() => _UpdateDialogState();
+Future<void> _showMessageDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.close),
+        ),
+      ],
+    ),
+  );
 }
 
-class _UpdateDialogState extends State<_UpdateDialog> {
-  // Download progress: null = idle, 0.0–1.0 = downloading, -1 = error
-  double? _progress;
+class _UpdateDialog extends StatelessWidget {
+  final _VersionInfo info;
+  final PackageInfo current;
+  const _UpdateDialog({required this.info, required this.current});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final safeDownloadUrl = _safeDownloadUrl(info.downloadUrl);
     return AlertDialog(
       title: Row(children: [
         Icon(Icons.system_update, color: theme.colorScheme.primary),
@@ -214,37 +312,20 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.versionAvailable(widget.info.version),
+          Text(l10n.currentVersionLabel('${current.version}+${current.buildNumber}')),
+          const SizedBox(height: 6),
+          Text(l10n.latestVersionLabel('${info.version}+${info.build}'),
               style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (widget.info.notes.isNotEmpty) ...[
+          if (info.notes.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(widget.info.notes,
+            Text(
+              l10n.changelog,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(info.notes,
                 style: TextStyle(
                   color: theme.colorScheme.onSurfaceVariant,
-                  fontSize: 13,
-                )),
-          ],
-          if (_progress != null && _progress! >= 0) ...[
-            const SizedBox(height: 16),
-            LinearProgressIndicator(value: _progress == 0 ? null : _progress),
-            const SizedBox(height: 4),
-            Text(
-              _progress == 0
-                  ? l10n.startingDownload
-                  : l10n.downloadingProgress(
-                      (_progress! * 100).toStringAsFixed(0),
-                    ),
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          if (_progress == -1) ...[
-            const SizedBox(height: 12),
-            Text(l10n.downloadFailedRetry,
-                style: TextStyle(
-                  color: theme.colorScheme.error,
                   fontSize: 13,
                 )),
           ],
@@ -252,104 +333,54 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.later),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
         ),
-        _buildUpdateButton(context),
+        FilledButton.icon(
+          onPressed: safeDownloadUrl == null
+              ? null
+              : () async {
+                  _log('download URL selected ${_safeUrlForLog(safeDownloadUrl)}');
+                  await launchUrl(
+                    Uri.parse(safeDownloadUrl),
+                    mode: LaunchMode.externalApplication,
+                  );
+                },
+          icon: const Icon(Icons.open_in_new),
+          label: Text(l10n.download),
+        ),
       ],
     );
   }
+}
 
-  Widget _buildUpdateButton(BuildContext context) {
-    // Downloading — disable button
-    if (_progress != null && _progress! >= 0 && _progress! < 1.0) {
-      return FilledButton(
-        onPressed: null,
-        child: Text(context.l10n.downloading),
-      );
-    }
-
-    // ── iOS: direct to TestFlight / App Store ──────────────────────────────
-    if (!kIsWeb && Platform.isIOS) {
-      return FilledButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.l10n.updateViaAppStore),
-      );
-    }
-
-    // ── Android: download and install APK ─────────────────────────────────
-    if (!kIsWeb && Platform.isAndroid) {
-      return FilledButton(
-        onPressed: _progress == null ? _downloadAndInstall : null,
-        child: Text(context.l10n.downloadAndInstall),
-      );
-    }
-
-    // ── Web / Desktop: open download link in browser ─────────────────────
-    return FilledButton(
-      onPressed: () {
-        Navigator.pop(context);
-        _openUrl(widget.info.downloadUrl);
-      },
-      child: Text(context.l10n.openDownloadPage),
-    );
+String? _safeDownloadUrl(String value) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null || uri.scheme != 'https') {
+    return null;
   }
-
-  // ── Android APK download ──────────────────────────────────────────────────
-  Future<void> _downloadAndInstall() async {
-    setState(() {
-      _progress = 0;
-    });
-
-    try {
-      final client = http.Client();
-      final request = http.Request('GET', Uri.parse(widget.info.downloadUrl));
-      final response = await client.send(request);
-
-      final total = response.contentLength ?? 0;
-      var received = 0;
-
-      final dir = await getTemporaryDirectory();
-      final apkFile = File('${dir.path}/update.apk');
-      final sink = apkFile.openWrite();
-
-      await response.stream.forEach((chunk) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (total > 0) {
-          setState(() {
-            _progress = received / total;
-          });
-        }
-      });
-      await sink.close();
-      client.close();
-
-      if (!mounted) return;
-
-      setState(() {
-        _progress = 1.0;
-      });
-
-      // Launch the APK installer
-      final result = await OpenFile.open(apkFile.path);
-      debugPrint('[UpdateService] open result: ${result.message}');
-
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      debugPrint('[UpdateService] download error: $e');
-      if (mounted) {
-        setState(() {
-          _progress = -1;
-        });
-      }
-    }
+  final host = uri.host.toLowerCase();
+  if (host != 'github.com' && host != 'www.github.com') {
+    return null;
   }
-
-  // ── Fallback URL opener (Web / Desktop) ───────────────────────────────────
-  Future<void> _openUrl(String url) async {
-    debugPrint('[UpdateService] open URL: $url');
-    if (url.isEmpty) return;
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  if (!uri.path.startsWith('/RuslanLit/Hestia/releases/')) {
+    return null;
   }
+  return uri.toString();
+}
+
+String _safeUrlForLog(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null) {
+    return 'invalid';
+  }
+  return '${uri.scheme}://${uri.host}${uri.path}';
+}
+
+void _log(String message) {
+  debugPrint('[UpdateService] $message');
+}
+
+extension on String {
+  String? get ifNotEmpty => isEmpty ? null : this;
 }
