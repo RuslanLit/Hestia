@@ -10,6 +10,15 @@ extension AppLocalizationsX on BuildContext {
 }
 
 extension HestiaErrorLocalizations on AppLocalizations {
+  String get diagnostics => _extra(
+        uk: 'Діагностика',
+        ru: 'Диагностика',
+        pl: 'Diagnostyka',
+        es: 'Diagnóstico',
+        cs: 'Diagnostika',
+        de: 'Diagnose',
+        en: 'Diagnostics',
+      );
   String get userUnavailable => _extra(
         uk: 'Користувач недоступний.',
         ru: 'Пользователь недоступен.',

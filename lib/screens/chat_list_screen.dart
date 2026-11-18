@@ -245,7 +245,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Diagnostics'),
+          title: Text(context.l10n.diagnostics),
           content: SizedBox(
             width: 720,
             child: Column(
@@ -321,6 +321,22 @@ class _ChatListScreenState extends State<ChatListScreen>
   void _handleMobileSettingsSelection(String value) {
     _logUpdateUi('settings item selected value=$value layout=mobile');
     switch (value) {
+      case 'refresh':
+        unawaited(_reload());
+      case 'privacy':
+        unawaited(_editPrivacy());
+      case 'backup':
+        unawaited(_showBackup());
+      case 'devices':
+        unawaited(_showDevices());
+      case 'diagnostics':
+        unawaited(_showDiagnostics());
+      case 'language':
+        unawaited(_editLanguage());
+      case 'theme':
+        unawaited(_editTheme());
+      case 'server':
+        unawaited(_editServer());
       case 'about':
         unawaited(_showAbout());
     }
@@ -439,59 +455,20 @@ class _ChatListScreenState extends State<ChatListScreen>
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.appName),
+            Text(
+              l10n.appName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             Text(
               _connectionSubtitle(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
         actions: [
-          _MotionIconButton(
-            onPressed: _reload,
-            tooltip: l10n.refresh,
-            icon: Icons.refresh,
-          ),
-          _MotionIconButton(
-            onPressed: _editPrivacy,
-            tooltip: l10n.privacy,
-            icon: Icons.privacy_tip_outlined,
-          ),
-          _MotionIconButton(
-            onPressed: _showBackup,
-            tooltip: l10n.backup,
-            icon: Icons.backup_outlined,
-          ),
-          _MotionIconButton(
-            onPressed: _showDevices,
-            tooltip: l10n.devices,
-            icon: Icons.devices_other,
-          ),
-          _MotionIconButton(
-            onPressed: _showDiagnostics,
-            tooltip: 'Diagnostics',
-            icon: Icons.bug_report_outlined,
-          ),
-          _MotionIconButton(
-            onPressed: _showAbout,
-            tooltip: l10n.about,
-            icon: Icons.info_outline,
-          ),
-          _MotionIconButton(
-            onPressed: _editLanguage,
-            tooltip: l10n.language,
-            icon: Icons.language,
-          ),
-          _MotionIconButton(
-            onPressed: _editTheme,
-            tooltip: l10n.theme,
-            icon: Icons.brightness_6_outlined,
-          ),
-          _MotionIconButton(
-            onPressed: _editServer,
-            tooltip: l10n.server,
-            icon: Icons.dns_outlined,
-          ),
           PopupMenuButton<String>(
             tooltip: l10n.settings,
             icon: const Icon(Icons.more_vert),
@@ -499,12 +476,47 @@ class _ChatListScreenState extends State<ChatListScreen>
               _logUpdateUi('settings screen opened layout=mobile');
             },
             onSelected: _handleMobileSettingsSelection,
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'about',
-                child: Text(context.l10n.about),
-              ),
-            ],
+            itemBuilder: (context) {
+              PopupMenuItem<String> item(
+                String value,
+                IconData icon,
+                String label,
+              ) {
+                return PopupMenuItem<String>(
+                  value: value,
+                  child: Row(
+                    children: [
+                      Icon(icon),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              final l10n = context.l10n;
+              return [
+                item('refresh', Icons.refresh, l10n.refresh),
+                item('privacy', Icons.privacy_tip_outlined, l10n.privacy),
+                item('backup', Icons.backup_outlined, l10n.backup),
+                item('devices', Icons.devices_other, l10n.devices),
+                item(
+                  'diagnostics',
+                  Icons.bug_report_outlined,
+                  l10n.diagnostics,
+                ),
+                item('language', Icons.language, l10n.language),
+                item('theme', Icons.brightness_6_outlined, l10n.theme),
+                item('server', Icons.dns_outlined, l10n.server),
+                item('about', Icons.info_outline, l10n.about),
+              ];
+            },
           ),
         ],
         bottom: TabBar(
@@ -980,9 +992,9 @@ class _DesktopLeftHeader extends StatelessWidget {
                       value: 'devices',
                       child: Text(context.l10n.devices),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'diagnostics',
-                      child: Text('Diagnostics'),
+                      child: Text(context.l10n.diagnostics),
                     ),
                     PopupMenuItem(
                       value: 'about',
