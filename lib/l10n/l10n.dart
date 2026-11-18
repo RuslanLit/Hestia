@@ -19,6 +19,15 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Diagnose',
         en: 'Diagnostics',
       );
+  String get checkEncryption => _extra(
+        uk: 'Перевірити шифрування',
+        ru: 'Проверить шифрование',
+        pl: 'Sprawdź szyfrowanie',
+        es: 'Comprobar el cifrado',
+        cs: 'Zkontrolovat šifrování',
+        de: 'Verschlüsselung prüfen',
+        en: 'Check encryption',
+      );
   String get userUnavailable => _extra(
         uk: 'Користувач недоступний.',
         ru: 'Пользователь недоступен.',

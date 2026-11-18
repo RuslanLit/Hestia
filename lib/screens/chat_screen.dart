@@ -393,20 +393,40 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         title: Text(widget.peerNickname),
         actions: [
-          _ChatIconButton(
-            tooltip: _keyTooltip(context, keyInfo.state),
-            onPressed: _showKeyInfo,
-            icon: _keyIcon(keyInfo.state),
-          ),
+          // A changed key is a security warning: keep it visible in the bar.
+          if (keyInfo.state == PeerKeyTrustState.changed)
+            _ChatIconButton(
+              tooltip: _keyTooltip(context, keyInfo.state),
+              onPressed: _showKeyInfo,
+              icon: _keyIcon(keyInfo.state),
+            ),
           PopupMenuButton<String>(
             onSelected: (value) async {
               if (value == 'block') {
                 await _chat.blockUser(widget.peerUserId);
               } else if (value == 'unblock') {
                 await _chat.unblockUser(widget.peerUserId);
+              } else if (value == 'checkEncryption') {
+                await _showKeyInfo();
               }
             },
             itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'checkEncryption',
+                child: Row(
+                  children: [
+                    const Icon(Icons.shield_outlined),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l10n.checkEncryption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               PopupMenuItem(
                 value: _chat.isBlockedByMe(widget.peerUserId)
                     ? 'unblock'
