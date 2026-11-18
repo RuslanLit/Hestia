@@ -114,3 +114,9 @@ releases/
 *.tar
 *.tar.gz
 *.tgz
+
+# local / unsaved material
+archive/
+artifacts/
+lib/firebase_options.dart
+android/app/google-services.json
