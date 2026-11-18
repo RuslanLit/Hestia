@@ -1161,6 +1161,11 @@ function touchRetentionActivity(userId) {
   ensureRetentionState(user).lastActiveAt = new Date().toISOString();
 }
 
+// Short ids for the log: enough to tell users apart, no tokens ever.
+function shortId(value) {
+  return String(value || 'none').slice(0, 8);
+}
+
 function findSessionByToken(user, token) {
   const sessions = ensureSessions(user);
   const now = Date.now();
@@ -1170,6 +1175,11 @@ function findSessionByToken(user, token) {
     const expired = Number.isFinite(createdAt) && now - createdAt > SESSION_MAX_AGE_MS;
     if (expired) {
       changed = true;
+      logWarn(
+        `[session] expired and removed userId=${shortId(user.id)} sessionId=${shortId(session.id)} ` +
+        `deviceId=${shortId(session.deviceId)} ageDays=${((now - createdAt) / 86400000).toFixed(1)} ` +
+        `lastActive=${session.lastActiveAt || 'unknown'}`,
+      );
       return false;
     }
     return true;
@@ -1574,7 +1584,7 @@ function finishAuth(ws, user, session) {
   ws.sessionId = session?.id || null;
   addClient(user.id, ws);
   logDebug(
-    `[debug] auth ok userId=${user.id} sessionId=${ws.sessionId || 'none'} activeSockets=${connectedClientCount(user.id)}`,
+    `[debug] auth ok userId=${user.id} sessionId=${ws.sessionId || 'none'} method=${ws.authMethod || 'unknown'} activeSockets=${connectedClientCount(user.id)}`,
   );
   logDebug(
     `[debug] user connected userId=${user.id} sessionId=${ws.sessionId || 'none'} activeSockets=${connectedClientCount(user.id)}`,
@@ -2189,6 +2199,10 @@ function revokeSession(ws, msg) {
   const before = ensureSessions(user).length;
   user.sessions = user.sessions.filter((session) => session.id !== sessionId);
   if (user.sessions.length !== before) {
+    logWarn(
+      `[session] revoked by the user userId=${shortId(user.id)} sessionId=${shortId(sessionId)} ` +
+      `bySession=${shortId(ws.sessionId)}`,
+    );
     for (const client of allClientSockets()) {
       if (client.userId === user.id && client.sessionId === sessionId) {
         send(client, { type: 'session_revoked' });
@@ -2207,6 +2221,7 @@ function logoutSession(ws) {
       (session) => session.id !== ws.sessionId,
     );
     saveData();
+    logWarn(`[session] logout userId=${shortId(user.id)} sessionId=${shortId(ws.sessionId)}`);
   }
   send(ws, { type: 'logout_ok' });
   ws.close();
@@ -2228,12 +2243,18 @@ function auth(ws, msg) {
     const existingSession = user ? findSessionByToken(user, requestedToken) : null;
     const legacyTokenAccepted = user && user.token === requestedToken;
     if (!user || (!existingSession && !legacyTokenAccepted)) {
+      logWarn(
+        `[auth] rejected reason=${!user ? 'unknown_user' : 'unknown_session'} ` +
+        `userId=${shortId(requestedUserId)} deviceId=${shortId(msg.deviceId)} ` +
+        `appVersion=${normalizeAppVersion(msg.appVersion) || 'unknown'}`,
+      );
       return send(ws, {
         type: 'error',
         message: 'Saved session expired. Please log in again.',
       });
     }
     if (user.disabled === true) {
+      logWarn(`[auth] rejected reason=account_disabled userId=${shortId(user.id)}`);
       return send(ws, {
         type: 'error',
         message: 'Account unavailable.',
@@ -2271,6 +2292,7 @@ function auth(ws, msg) {
       delete user.token;
       saveData();
     }
+    ws.authMethod = 'token';
     return finishAuth(ws, user, session);
   }
 
@@ -2290,6 +2312,7 @@ function auth(ws, msg) {
 
   const user = findUserByNickname(requestedNickname);
   if (!user) {
+    logWarn(`[auth] rejected reason=unknown_nickname nicknameLength=${requestedNickname.length}`);
     return send(ws, {
       type: 'error',
       message: 'User not found. Please register first.',
@@ -2297,6 +2320,7 @@ function auth(ws, msg) {
   }
 
   if (user.disabled === true) {
+    logWarn(`[auth] rejected reason=account_disabled userId=${shortId(user.id)} method=password`);
     return send(ws, {
       type: 'error',
       message: 'Account unavailable.',
@@ -2311,6 +2335,7 @@ function auth(ws, msg) {
   }
 
   if (!verifyPassword(requestedPassword, user.passwordHash)) {
+    logWarn(`[auth] rejected reason=wrong_password userId=${shortId(user.id)}`);
     const failKey = `${clientAddress(ws)}:${requestedNickname.toLowerCase()}`;
     if (!bucketAllowed(failedLoginBuckets, failKey, 5, 15 * 60 * 1000)) {
       return tooManyRequests(ws);
@@ -2329,6 +2354,7 @@ function auth(ws, msg) {
     user.passwordHash = hashPassword(requestedPassword);
   }
   saveData();
+  ws.authMethod = 'password';
   finishAuth(ws, user, session);
 }
 
@@ -2396,6 +2422,7 @@ function register(ws, msg) {
   recordRetentionEvent(user.id, 'user_registered', { source: 'register' });
   saveData();
 
+  ws.authMethod = 'register';
   finishAuth(ws, user, session);
 }
 
@@ -3151,6 +3178,7 @@ server.on('request', async (req, res) => {
     if (!user) return jsonResponse(res, 404, { error: 'Not found' });
     user.disabled = true;
     user.sessions = [];
+    logWarn(`[session] all sessions revoked by admin (account disabled) userId=${shortId(user.id)}`);
     for (const client of allClientSockets()) {
       if (client.userId === user.id) {
         send(client, { type: 'session_revoked' });
@@ -3177,6 +3205,7 @@ server.on('request', async (req, res) => {
     const user = body && findUserById(String(body.userId || ''));
     if (!user) return jsonResponse(res, 404, { error: 'Not found' });
     user.sessions = [];
+    logWarn(`[session] all sessions revoked by admin userId=${shortId(user.id)}`);
     for (const client of allClientSockets()) {
       if (client.userId === user.id) {
         send(client, { type: 'session_revoked' });
