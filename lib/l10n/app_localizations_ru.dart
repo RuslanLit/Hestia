@@ -544,10 +544,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connected => 'Соединено';
 
   @override
-  String get muteCall => 'Микрофон выкл.';
+  String get muteCall => 'Выключить микрофон';
 
   @override
-  String get unmuteCall => 'Микрофон вкл.';
+  String get unmuteCall => 'Включить микрофон';
 
   @override
   String get endCall => 'Завершить';
