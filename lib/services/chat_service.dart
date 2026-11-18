@@ -216,6 +216,7 @@ class ChatService extends ChangeNotifier {
   DateTime? _lastPushSyncAt;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
+  bool _appInBackground = false;
   // Auto-resend attempts per outgoing message id (this app session only).
   final Map<String, int> _resendAttempts = {};
   static const _maxAutoResendAttempts = 3;
@@ -358,6 +359,22 @@ class ChatService extends ChangeNotifier {
 
   /// Reconnects right away if the app has an account but no live connection.
   /// Called when the app returns to the foreground.
+  /// Called from the app lifecycle. While the app is paused, hidden or
+  /// detached there is nothing to show, and the phone's network is usually
+  /// throttled, so scheduled retries only burn battery and spam timeouts. Push
+  /// handling (syncAfterPush) still reconnects explicitly.
+  void setAppInBackground(bool inBackground) {
+    if (_appInBackground == inBackground) {
+      return;
+    }
+    _appInBackground = inBackground;
+    if (inBackground) {
+      _cancelReconnect();
+    } else {
+      unawaited(ensureConnected());
+    }
+  }
+
   Future<void> ensureConnected() async {
     if (profile == null ||
         _isConnected ||
@@ -372,6 +389,7 @@ class ChatService extends ChangeNotifier {
 
   void _scheduleReconnect() {
     if (profile == null ||
+        _appInBackground ||
         _isConnected ||
         _connectionStatus == ServerConnectionStatus.authError ||
         (_reconnectTimer?.isActive ?? false)) {
@@ -389,6 +407,7 @@ class ChatService extends ChangeNotifier {
     _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
       if (profile == null ||
+          _appInBackground ||
           _isConnected ||
           _connectionStatus == ServerConnectionStatus.connecting) {
         return;

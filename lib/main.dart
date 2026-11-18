@@ -161,9 +161,15 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(_drainPendingPushActions());
       // The connection may have dropped while the app was in the background.
+      // setAppInBackground(false) reconnects right away if it is needed.
+      _chat.setAppInBackground(false);
       if (_ready) {
         unawaited(_chat.ensureConnected());
       }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _chat.setAppInBackground(true);
     }
   }
 
