@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../build_info.dart';
 import 'auth_diagnostics.dart';
 import 'locale_service.dart';
 import 'storage_service.dart';
@@ -182,7 +183,7 @@ class FirebasePushService implements PushService {
   @override
   Future<void> init() async {
     final package = await PackageInfo.fromPlatform();
-    _appVersion = '${package.version}+${package.buildNumber}';
+    _appVersion = appVersionLabel(package.version, package.buildNumber);
 
     if (!_isAndroid) {
       _log('FCM disabled on this platform.');

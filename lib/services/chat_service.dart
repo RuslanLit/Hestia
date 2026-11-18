@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../build_info.dart';
 import '../config.dart';
 import '../models/models.dart';
 import 'attachment_policy.dart';
@@ -2456,9 +2457,13 @@ class ChatService extends ChangeNotifier {
       }
     }
     final deviceId = await StorageService.instance.loadOrCreateDeviceId();
+    final package = await PackageInfo.fromPlatform();
     final call = CallService.instance;
     final lines = <String>[
       'Hestia diagnostics',
+      'appVersion: ${appVersionLabel(package.version, package.buildNumber)} '
+          '(versionCode ${package.buildNumber}, '
+          'build ${buildHash.isEmpty ? 'unknown' : buildHash})',
       'generatedAt: ${DateTime.now().toIso8601String()}',
       'diagnosticMode: ${DiagnosticService.instance.enabled}',
       'serverInput: ${AppConfig.serverInput}',
@@ -2512,7 +2517,7 @@ class ChatService extends ChangeNotifier {
       'deviceId': await StorageService.instance.loadOrCreateDeviceId(),
       'deviceName': StorageService.instance.deviceName,
       'platform': StorageService.instance.platformName,
-      'appVersion': '${package.version}+${package.buildNumber}',
+      'appVersion': appVersionLabel(package.version, package.buildNumber),
     };
   }
 
