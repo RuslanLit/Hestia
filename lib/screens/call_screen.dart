@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // CallScreen — shown during an active call
 // ─────────────────────────────────────────────────────────────────────────────
@@ -6,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:hestia/l10n/l10n.dart';
 import 'package:hestia/services/call_service.dart';
+import 'package:hestia/services/push_service.dart';
 import 'package:hestia/widgets/motion.dart';
 
 class CallScreen extends StatefulWidget {
@@ -22,6 +25,12 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void initState() {
     super.initState();
+    // The call is answered (or being placed) here: a ringing notification for
+    // it must not stay behind.
+    final callId = _call.currentCallId;
+    if (callId != null) {
+      unawaited(FirebasePushService.cancelIncomingCallNotification(callId));
+    }
     _call.onStateChange = (s) {
       if (s == CallState.idle || s == CallState.ended) {
         if (mounted) Navigator.of(context).pop();

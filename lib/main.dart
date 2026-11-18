@@ -105,6 +105,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
         builder: (_) => IncomingCallDialog(info: info),
       );
     };
+    CallService.instance.onAutoAcceptCall = _openCallAndAccept;
     CallService.instance.onError = (message) {
       if (!mounted) {
         return;
@@ -152,6 +153,8 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     _chat.onError = null;
     FirebasePushService.instance.onPushAction = null;
     CallService.instance.onIncomingCall = null;
+    CallService.instance.onAutoAcceptCall = null;
+    CallService.instance.cancelAutoAccept();
     CallService.instance.onError = null;
     super.dispose();
   }
@@ -206,7 +209,60 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     }
   }
 
+  /// Opens the call screen and accepts, the same order as IncomingCallDialog:
+  /// the screen is in the stack before WebRTC starts. The route future of
+  /// push() completes only when the screen closes, so it must not be awaited.
+  void _openCallAndAccept(IncomingCallInfo info) {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      return;
+    }
+    // Closes IncomingCallDialog too if it is open (its dispose stops the
+    // ringtone).
+    navigator.popUntil((route) => route.isFirst);
+    unawaited(navigator.push(
+      HestiaMotion.route((_) => CallScreen(peerNickname: info.fromNickname)),
+    ));
+    unawaited(CallService.instance.acceptCall());
+  }
+
+  void _showCallAlreadyEnded() {
+    final context = _navigatorKey.currentContext;
+    if (!mounted || context == null) {
+      return;
+    }
+    _showTransientError(context.l10n.callAlreadyEnded);
+  }
+
+  Future<void> _acceptCallFromNotification(PushAction action) async {
+    final callId = action.requestId;
+    if (callId == null || callId.isEmpty) {
+      return;
+    }
+    final call = CallService.instance;
+    if (call.state == CallState.incoming && call.incomingCall?.callId == callId) {
+      // The offer is already here (and maybe ringing in the app): accept it.
+      _openCallAndAccept(call.incomingCall!);
+      return;
+    }
+    if (call.state != CallState.idle) {
+      // Already in this call, or busy with another one.
+      return;
+    }
+    // The offer is on its way (get_call_offer). Accept it as soon as it
+    // arrives, without ringing again.
+    call.expectAutoAccept(callId, onFailed: _showCallAlreadyEnded);
+    await _chat.syncAfterPush(action);
+  }
+
   Future<void> _handlePushAction(PushAction action) async {
+    if (action.type == PushActionType.incomingCall) {
+      if (_chat.profile == null && StorageService.instance.loadProfile() == null) {
+        return;
+      }
+      await _acceptCallFromNotification(action);
+      return;
+    }
     if (action.type != PushActionType.rejectCall &&
         action.type != PushActionType.callCancelled) {
       await _chat.syncAfterPush(action);
@@ -231,23 +287,6 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
 
     if (action.type == PushActionType.callCancelled) {
       // Nothing to open: the notification code already showed a missed call.
-      return;
-    }
-
-    if (action.type == PushActionType.incomingCall) {
-      await _chat.syncAfterPush(action);
-      final info = CallService.instance.incomingCall;
-      if (!mounted || info == null || info.callId != action.requestId) {
-        return;
-      }
-      if (CallService.instance.state != CallState.incoming) {
-        return;
-      }
-      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-      await _navigatorKey.currentState?.push(
-        HestiaMotion.route((_) => CallScreen(peerNickname: info.fromNickname)),
-      );
-      await CallService.instance.acceptCall();
       return;
     }
 

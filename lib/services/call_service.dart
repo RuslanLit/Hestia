@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'call_accept_gate.dart';
 import 'diagnostic_service.dart';
 import 'push_service.dart';
 
@@ -92,6 +93,23 @@ class CallService {
 
   void Function(CallState)? onStateChange;
   void Function(IncomingCallInfo)? onIncomingCall;
+
+  /// Called instead of [onIncomingCall] for a call the user already accepted
+  /// from its notification: open the call screen and accept, do not ring.
+  void Function(IncomingCallInfo)? onAutoAcceptCall;
+
+  final CallAcceptGate _acceptGate = CallAcceptGate();
+
+  /// The user accepted [callId] from a notification but the offer has not
+  /// arrived yet. [onFailed] runs if it never does, or the call is gone.
+  void expectAutoAccept(String callId, {required VoidCallback onFailed}) {
+    _acceptGate.expect(callId, onFailed: onFailed);
+  }
+
+  void cancelAutoAccept() => _acceptGate.cancel();
+
+  /// Id of the call that is ringing or in progress.
+  String? get currentCallId => incomingCall?.callId ?? _activeCallId;
   void Function(String)? onError;
 
   static const _defaultIceServers = [
@@ -258,7 +276,11 @@ class CallService {
           video: msg['video'] as bool? ?? false,
         );
         _setState(CallState.incoming);
-        onIncomingCall?.call(incomingCall!);
+        if (_acceptGate.consume(incomingCall!.callId)) {
+          onAutoAcceptCall?.call(incomingCall!);
+        } else {
+          onIncomingCall?.call(incomingCall!);
+        }
         break;
 
       case 'call_accepted':
@@ -310,6 +332,7 @@ class CallService {
         break;
 
       case 'call_ended':
+        _acceptGate.fail(msg['callId'] as String?);
         final ringing = _state == CallState.incoming ? incomingCall : null;
         if (ringing != null && ringing.callId == msg['callId']) {
           // Hung up before we answered: stop a ringing push notification, if
@@ -325,6 +348,14 @@ class CallService {
         break;
 
       case 'call_unavailable':
+        if (_acceptGate.pendingCallId != null &&
+            (msg['callId'] == null ||
+                msg['callId'] == _acceptGate.pendingCallId)) {
+          // The user is waiting for a call that is already gone: the caller
+          // of expectAutoAccept explains it, no generic error on top.
+          _acceptGate.fail();
+          break;
+        }
         onError?.call(msg['message'] as String? ?? 'User is unavailable');
         _reset();
         break;

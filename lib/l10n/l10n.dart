@@ -28,6 +28,15 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Verschlüsselung prüfen',
         en: 'Check encryption',
       );
+  String get callAlreadyEnded => _extra(
+        uk: 'Дзвінок уже завершено',
+        ru: 'Звонок уже завершён',
+        pl: 'Połączenie już się zakończyło',
+        es: 'La llamada ya ha terminado',
+        cs: 'Hovor už skončil',
+        de: 'Der Anruf ist bereits beendet',
+        en: 'The call has already ended',
+      );
   String get userUnavailable => _extra(
         uk: 'Користувач недоступний.',
         ru: 'Пользователь недоступен.',
