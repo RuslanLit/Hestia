@@ -18,6 +18,19 @@ class LocaleService extends ChangeNotifier {
   ];
   static const _keyLanguageCode = 'languageCode';
 
+  /// The language to use when there is no UI to ask (background push
+  /// handler): the saved choice, else the system language if it is one of ours,
+  /// else English.
+  static String resolveLanguageCode({
+    required String? saved,
+    required String system,
+  }) {
+    if (saved != null && supportedLanguageCodes.contains(saved)) {
+      return saved;
+    }
+    return supportedLanguageCodes.contains(system) ? system : 'en';
+  }
+
   String? _languageCode;
 
   Locale? get locale => _languageCode == null ? null : Locale(_languageCode!);

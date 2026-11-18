@@ -37,6 +37,24 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Der Anruf ist bereits beendet',
         en: 'The call has already ended',
       );
+  String get pushSyncChannelName => _extra(
+        uk: 'Оновлення Hestia',
+        ru: 'Обновления Hestia',
+        pl: 'Aktualizacje Hestia',
+        es: 'Novedades de Hestia',
+        cs: 'Novinky Hestia',
+        de: 'Hestia-Updates',
+        en: 'Hestia updates',
+      );
+  String get pushCallChannelName => _extra(
+        uk: 'Дзвінки Hestia',
+        ru: 'Звонки Hestia',
+        pl: 'Połączenia Hestia',
+        es: 'Llamadas de Hestia',
+        cs: 'Hovory Hestia',
+        de: 'Hestia-Anrufe',
+        en: 'Hestia calls',
+      );
   String get userUnavailable => _extra(
         uk: 'Користувач недоступний.',
         ru: 'Пользователь недоступен.',

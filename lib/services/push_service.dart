@@ -141,9 +141,7 @@ class FirebasePushService implements PushService {
   static final FirebasePushService instance = FirebasePushService._();
   static const _pendingPushActionsKey = 'hestia_pending_push_actions';
   static const _notificationChannelId = 'hestia_push_sync';
-  static const _notificationChannelName = 'Hestia updates';
   static const _callChannelId = 'hestia_incoming_calls_v2';
-  static const _callChannelName = 'Hestia calls';
   static const _callSound = RawResourceAndroidNotificationSound('ringtone');
   static final _callVibrationPattern = Int64List.fromList(
     <int>[0, 900, 450, 900, 450, 900],
@@ -318,7 +316,7 @@ class FirebasePushService implements PushService {
     final l10n = _notificationLocalizations();
     final channel = AndroidNotificationChannel(
       _notificationChannelId,
-      _notificationChannelName,
+      l10n.pushSyncChannelName,
       description: l10n.pushSyncChannelDescription,
       importance: Importance.high,
     );
@@ -328,7 +326,7 @@ class FirebasePushService implements PushService {
         ?.createNotificationChannel(channel);
     final callChannel = AndroidNotificationChannel(
       _callChannelId,
-      _callChannelName,
+      l10n.pushCallChannelName,
       description: l10n.pushCallChannelDescription,
       importance: Importance.max,
       playSound: true,
@@ -385,6 +383,9 @@ class FirebasePushService implements PushService {
   static Future<void> showNotificationForRemoteMessage(
     RemoteMessage message,
   ) async {
+    // This runs in a background isolate that never went through app startup:
+    // load the saved language, otherwise the texts would fall back to English.
+    await LocaleService.instance.init();
     final action = _actionFromRemoteMessage(message);
     if (action == null) {
       return;
@@ -398,7 +399,7 @@ class FirebasePushService implements PushService {
     final l10n = _notificationLocalizations();
     final channel = AndroidNotificationChannel(
       _notificationChannelId,
-      _notificationChannelName,
+      l10n.pushSyncChannelName,
       description: l10n.pushSyncChannelDescription,
       importance: Importance.high,
     );
@@ -408,7 +409,7 @@ class FirebasePushService implements PushService {
         ?.createNotificationChannel(channel);
     final callChannel = AndroidNotificationChannel(
       _callChannelId,
-      _callChannelName,
+      l10n.pushCallChannelName,
       description: l10n.pushCallChannelDescription,
       importance: Importance.max,
       playSound: true,
@@ -432,7 +433,7 @@ class FirebasePushService implements PushService {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _notificationChannelId,
-        _notificationChannelName,
+        l10n.pushSyncChannelName,
         channelDescription: l10n.pushSyncChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
@@ -468,7 +469,7 @@ class FirebasePushService implements PushService {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _notificationChannelId,
-        _notificationChannelName,
+        l10n.pushSyncChannelName,
         channelDescription: l10n.pushSyncChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
@@ -510,7 +511,7 @@ class FirebasePushService implements PushService {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _callChannelId,
-        _callChannelName,
+        l10n.pushCallChannelName,
         channelDescription: l10n.pushCallChannelDescription,
         importance: Importance.max,
         priority: Priority.max,
@@ -572,7 +573,10 @@ class FirebasePushService implements PushService {
   }
 
   static AppLocalizations _notificationLocalizations() {
-    final languageCode = LocaleService.instance.languageCode ?? 'en';
+    final languageCode = LocaleService.resolveLanguageCode(
+      saved: LocaleService.instance.languageCode,
+      system: PlatformDispatcher.instance.locale.languageCode,
+    );
     return lookupAppLocalizations(Locale(languageCode));
   }
 
