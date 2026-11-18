@@ -21,7 +21,11 @@ enum PushProvider {
 enum PushActionType {
   message,
   contactRequest,
+  // The call notification was opened (tapped, or its full-screen intent
+  // fired). Show the ringing screen; do NOT accept.
   incomingCall,
+  // The "Accept" button of the call notification.
+  acceptCall,
   rejectCall,
   // The caller hung up before the call was answered.
   callCancelled,
@@ -50,6 +54,7 @@ class PushAction {
       type: switch (rawType) {
         'contact_request' => PushActionType.contactRequest,
         'incoming_call' => PushActionType.incomingCall,
+        'accept_call' => PushActionType.acceptCall,
         'reject_call' => PushActionType.rejectCall,
         'call_cancelled' => PushActionType.callCancelled,
         _ => PushActionType.message,
@@ -67,6 +72,7 @@ class PushAction {
           PushActionType.message => 'message',
           PushActionType.contactRequest => 'contact_request',
           PushActionType.incomingCall => 'incoming_call',
+          PushActionType.acceptCall => 'accept_call',
           PushActionType.rejectCall => 'reject_call',
           PushActionType.callCancelled => 'call_cancelled',
         },
@@ -74,7 +80,9 @@ class PushAction {
         if (requestId != null) 'requestId': requestId,
         if (fromUserId != null) 'fromUserId': fromUserId,
         if (fromUsername != null) 'fromUsername': fromUsername,
-        if (type == PushActionType.incomingCall) 'callType': video ? 'video' : 'audio',
+        if (type == PushActionType.incomingCall ||
+            type == PushActionType.acceptCall)
+          'callType': video ? 'video' : 'audio',
       };
 }
 
@@ -181,9 +189,10 @@ class FirebasePushService implements PushService {
       await _initLocalNotifications();
       final launchDetails =
           await _notifications.getNotificationAppLaunchDetails();
-      final launchAction = _actionFromPayload(
-        launchDetails?.notificationResponse?.payload,
-      );
+      final launchResponse = launchDetails?.notificationResponse;
+      final launchAction = launchResponse == null
+          ? null
+          : actionFromNotificationResponse(launchResponse);
       if (launchAction != null) {
         await _storePendingAction(launchAction);
       }
@@ -516,6 +525,8 @@ class FirebasePushService implements PushService {
         importance: Importance.max,
         priority: Priority.max,
         category: AndroidNotificationCategory.call,
+        // Show the call, with its buttons, on the lock screen too.
+        visibility: NotificationVisibility.public,
         fullScreenIntent: true,
         sound: _callSound,
         playSound: true,
@@ -559,10 +570,16 @@ class FirebasePushService implements PushService {
     if (action == null) {
       return null;
     }
-    if (response.actionId == actionRejectCall &&
-        action.type == PushActionType.incomingCall) {
+    if (action.type == PushActionType.incomingCall &&
+        (response.actionId == actionRejectCall ||
+            response.actionId == actionAcceptCall)) {
+      // Only the buttons decide. A plain tap, or the full-screen intent that
+      // the system fires on its own when the phone is locked, must never
+      // answer the call.
       return PushAction(
-        type: PushActionType.rejectCall,
+        type: response.actionId == actionRejectCall
+            ? PushActionType.rejectCall
+            : PushActionType.acceptCall,
         requestId: action.requestId,
         fromUserId: action.fromUserId,
         fromUsername: action.fromUsername,

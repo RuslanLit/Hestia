@@ -541,6 +541,10 @@ class ChatService extends ChangeNotifier {
     _send({'type': 'retention_event', 'event': event});
   }
 
+  bool _isCallAction(PushAction action) =>
+      action.type == PushActionType.incomingCall ||
+      action.type == PushActionType.acceptCall;
+
   Future<void> syncAfterPush(PushAction action) async {
     final current = profile ?? StorageService.instance.loadProfile();
     if (current == null || _pushSyncInFlight) {
@@ -556,11 +560,11 @@ class ChatService extends ChangeNotifier {
     try {
       if (action.type == PushActionType.contactRequest && _isConnected) {
         requestUsers();
-      } else if (action.type == PushActionType.incomingCall && _isConnected) {
+      } else if (_isCallAction(action) && _isConnected) {
         _send({'type': 'get_call_offer', 'callId': action.requestId});
       } else {
         await reconnect();
-        if (action.type == PushActionType.incomingCall) {
+        if (_isCallAction(action)) {
           _send({'type': 'get_call_offer', 'callId': action.requestId});
         }
       }

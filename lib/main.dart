@@ -255,12 +255,38 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     await _chat.syncAfterPush(action);
   }
 
+  /// The call notification was opened (tapped, or its full-screen intent
+  /// fired on a locked phone). Show the ringing screen and let the user pick:
+  /// nothing here answers the call.
+  Future<void> _openIncomingCallFromNotification(PushAction action) async {
+    final callId = action.requestId;
+    if (callId == null || callId.isEmpty) {
+      return;
+    }
+    // The app's ringing screen takes over from the notification, so the phone
+    // does not ring twice.
+    unawaited(FirebasePushService.cancelIncomingCallNotification(callId));
+    final call = CallService.instance;
+    if (call.state != CallState.idle) {
+      // Already ringing in the app (or busy): the dialog is on its way.
+      return;
+    }
+    call.expectCallOffer(callId, onFailed: _showCallAlreadyEnded);
+    await _chat.syncAfterPush(action);
+  }
+
   Future<void> _handlePushAction(PushAction action) async {
-    if (action.type == PushActionType.incomingCall) {
-      if (_chat.profile == null && StorageService.instance.loadProfile() == null) {
+    if (action.type == PushActionType.incomingCall ||
+        action.type == PushActionType.acceptCall) {
+      if (_chat.profile == null &&
+          StorageService.instance.loadProfile() == null) {
         return;
       }
-      await _acceptCallFromNotification(action);
+      if (action.type == PushActionType.acceptCall) {
+        await _acceptCallFromNotification(action);
+      } else {
+        await _openIncomingCallFromNotification(action);
+      }
       return;
     }
     if (action.type != PushActionType.rejectCall &&

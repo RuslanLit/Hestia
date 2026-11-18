@@ -112,7 +112,18 @@ class CallService {
     _acceptGate.expect(callId, onFailed: onFailed);
   }
 
-  void cancelAutoAccept() => _acceptGate.cancel();
+  final CallAcceptGate _openGate = CallAcceptGate();
+
+  /// The user opened a call notification (no accept): wait for the offer and
+  /// ring in the app. [onFailed] runs if the call turns out to be gone.
+  void expectCallOffer(String callId, {required VoidCallback onFailed}) {
+    _openGate.expect(callId, onFailed: onFailed);
+  }
+
+  void cancelAutoAccept() {
+    _acceptGate.cancel();
+    _openGate.cancel();
+  }
 
   /// Id of the call that is ringing or in progress.
   String? get currentCallId => incomingCall?.callId ?? _activeCallId;
@@ -294,6 +305,7 @@ class CallService {
           video: incomingCall!.video,
         );
         _setState(CallState.incoming);
+        _openGate.consume(incomingCall!.callId);
         if (_acceptGate.consume(incomingCall!.callId)) {
           onAutoAcceptCall?.call(incomingCall!);
         } else {
@@ -351,6 +363,7 @@ class CallService {
 
       case 'call_ended':
         _acceptGate.fail(msg['callId'] as String?);
+        _openGate.fail(msg['callId'] as String?);
         final ringing = _state == CallState.incoming ? incomingCall : null;
         if (ringing != null && ringing.callId == msg['callId']) {
           // Hung up before we answered: stop a ringing push notification, if
@@ -366,12 +379,13 @@ class CallService {
         break;
 
       case 'call_unavailable':
-        if (_acceptGate.pendingCallId != null &&
-            (msg['callId'] == null ||
-                msg['callId'] == _acceptGate.pendingCallId)) {
-          // The user is waiting for a call that is already gone: the caller
-          // of expectAutoAccept explains it, no generic error on top.
+        final gone = msg['callId'] as String?;
+        final waiting = _acceptGate.pendingCallId ?? _openGate.pendingCallId;
+        if (waiting != null && (gone == null || gone == waiting)) {
+          // The user is waiting for a call that is already gone: whoever
+          // started waiting explains it, no generic error on top.
           _acceptGate.fail();
+          _openGate.fail();
           break;
         }
         onError?.call(msg['message'] as String? ?? 'User is unavailable');
