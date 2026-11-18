@@ -1336,22 +1336,48 @@ class _AttachmentCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final openButton = OutlinedButton.icon(
                 onPressed:
                     kIsWeb ? null : () => OpenFile.open(attachment.localPath),
                 icon: const Icon(Icons.open_in_new),
-                label: Text(context.l10n.open),
-              ),
-              OutlinedButton.icon(
+                label: Text(
+                  context.l10n.open,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+              final saveButton = OutlinedButton.icon(
                 onPressed: () => _saveCopy(context, attachment),
                 icon: const Icon(Icons.download),
-                label: Text(context.l10n.save),
-              ),
-            ],
+                label: Text(
+                  context.l10n.save,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+              // Side by side with equal width when they fit, otherwise
+              // stacked and stretched to the same width.
+              if (constraints.maxWidth.isFinite &&
+                  constraints.maxWidth >= 280) {
+                return Row(
+                  children: [
+                    Expanded(child: openButton),
+                    const SizedBox(width: 8),
+                    Expanded(child: saveButton),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  openButton,
+                  const SizedBox(height: 8),
+                  saveButton,
+                ],
+              );
+            },
           ),
         ],
       ),
