@@ -116,7 +116,8 @@ releases/
 *.tgz
 
 # local / unsaved material
-archive/
+archive/*
 artifacts/
 lib/firebase_options.dart
 android/app/google-services.json
+!archive/android-foreground-service/
