@@ -1584,7 +1584,7 @@ function finishAuth(ws, user, session) {
   ws.sessionId = session?.id || null;
   addClient(user.id, ws);
   logDebug(
-    `[debug] auth ok userId=${user.id} sessionId=${ws.sessionId || 'none'} method=${ws.authMethod || 'unknown'} activeSockets=${connectedClientCount(user.id)}`,
+    `[debug] auth ok userId=${user.id} sessionId=${ws.sessionId || 'none'} method=${ws.authMethod || 'unknown'} app=${session?.appVersion || 'unknown'} device=${shortId(session?.deviceId)} activeSockets=${connectedClientCount(user.id)}`,
   );
   logDebug(
     `[debug] user connected userId=${user.id} sessionId=${ws.sessionId || 'none'} activeSockets=${connectedClientCount(user.id)}`,
