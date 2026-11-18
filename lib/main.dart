@@ -11,6 +11,7 @@ import 'screens/chat_list_screen.dart';
 import 'screens/incoming_call_dialog.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/auth_diagnostics.dart';
 import 'services/background_service.dart';
 import 'services/call_service.dart';
 import 'screens/login_screen.dart';
@@ -21,6 +22,7 @@ import 'services/micro_onboarding_service.dart';
 import 'services/push_service.dart';
 import 'services/retention_service.dart';
 import 'services/storage_service.dart';
+import 'services/system_channel.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/motion.dart';
@@ -71,6 +73,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     await RetentionService.instance.init();
     await DiagnosticService.instance.init();
     await FirebasePushService.instance.init();
+    unawaited(_logStartup());
     // The app can be started in the background (by a push): tell the server
     // the right state from the first login on.
     final startState = WidgetsBinding.instance.lifecycleState;
@@ -219,6 +222,18 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {});
     }
+  }
+
+  /// One line per start: how the app was started and whether the phone is
+  /// locked, next to what secure storage returned (logged where it is read).
+  Future<void> _logStartup() async {
+    final info = await SystemChannel.launchInfo();
+    AuthDiagnostics.event(
+      'start: launch=${FirebasePushService.instance.launchDescription} '
+      'intentAction=${info?['action']} keyguardLocked=${info?['keyguardLocked']} '
+      'interactive=${info?['interactive']} fromHistory=${info?['fromHistory']} '
+      'lifecycle=${WidgetsBinding.instance.lifecycleState?.name}',
+    );
   }
 
   Future<void> _drainPendingPushActions() async {

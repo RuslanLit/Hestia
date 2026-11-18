@@ -1,5 +1,53 @@
 package com.example.hestia
 
+import android.app.KeyguardManager
+import android.content.Intent
+import android.os.PowerManager
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // How this activity was started and whether the phone is
+                    // locked right now. Diagnostics only.
+                    "launchInfo" -> {
+                        val keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+                        val power = getSystemService(POWER_SERVICE) as PowerManager
+                        val flags = intent?.flags ?: 0
+                        result.success(
+                            mapOf(
+                                "action" to (intent?.action ?: "none"),
+                                "keyguardLocked" to keyguard.isKeyguardLocked,
+                                "interactive" to power.isInteractive,
+                                "fromHistory" to
+                                    (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0),
+                            ),
+                        )
+                    }
+                    // Keeps the screen on while a video call is running.
+                    "setKeepScreenOn" -> {
+                        val on = call.argument<Boolean>("on") ?: false
+                        runOnUiThread {
+                            if (on) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            }
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    companion object {
+        private const val CHANNEL = "hestia/system"
+    }
+}

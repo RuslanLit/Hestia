@@ -6,6 +6,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_diagnostics.dart';
 import '../models/models.dart';
 
 class StorageService {
@@ -66,7 +68,13 @@ class StorageService {
     }
   }
 
-  Future<void> clearProfile() async {
+  /// Wipes the account from this phone. [reason] says why; the caller is
+  /// written to the diagnostics too, because this is the one thing that must
+  /// never happen by accident.
+  Future<void> clearProfile({required String reason}) async {
+    AuthDiagnostics.event(
+      'clearProfile reason=$reason caller=${AuthDiagnostics.caller()}',
+    );
     await _prefs.remove(_keyUserId);
     await _prefs.remove(_keyNickname);
     await _removeSecure(_keyAuthToken);
@@ -154,7 +162,11 @@ class StorageService {
   }
 
   Future<String?> _readSecureWithMigration(String key) async {
-    final secureValue = await _secureStorage.read(key: key);
+    final secureValue = await AuthDiagnostics.readSecure(
+      _secureStorage,
+      key,
+      owner: 'StorageService',
+    );
     if (secureValue != null && secureValue.isNotEmpty) {
       await _prefs.remove(key);
       return secureValue;

@@ -12,6 +12,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../config.dart';
 import '../models/models.dart';
 import 'attachment_policy.dart';
+import 'auth_diagnostics.dart';
 import 'backup_service.dart';
 import 'call_log.dart';
 import 'call_service.dart';
@@ -234,10 +235,19 @@ class ChatService extends ChangeNotifier {
     };
     final savedProfile = StorageService.instance.loadProfile();
     if (savedProfile == null) {
+      AuthDiagnostics.event('init: no saved profile (login screen)');
       return;
     }
-    if (savedProfile.authToken == null || savedProfile.authToken!.isEmpty) {
-      await StorageService.instance.clearProfile();
+    final hasToken =
+        savedProfile.authToken != null && savedProfile.authToken!.isNotEmpty;
+    AuthDiagnostics.event(
+      'init: saved profile userId=${_shortId(savedProfile.userId)} '
+      'hasToken=$hasToken hasPublicKey=${savedProfile.publicKey != null}',
+    );
+    if (!hasToken) {
+      await StorageService.instance.clearProfile(
+        reason: 'init: empty auth token read from secure storage',
+      );
       return;
     }
 
@@ -312,7 +322,9 @@ class ChatService extends ChangeNotifier {
   Future<void> connectWithProfile(UserProfile savedProfile) async {
     final authToken = savedProfile.authToken;
     if (authToken == null || authToken.isEmpty) {
-      await StorageService.instance.clearProfile();
+      await StorageService.instance.clearProfile(
+        reason: 'connectWithProfile: empty auth token',
+      );
       profile = null;
       notifyListeners();
       return;
@@ -343,7 +355,9 @@ class ChatService extends ChangeNotifier {
       final message = error.toString();
       if (_isFatalAuthError(message)) {
         // The server rejected the saved session: the user has to log in again.
-        await StorageService.instance.clearProfile();
+        await StorageService.instance.clearProfile(
+          reason: 'server rejected the saved session: $message',
+        );
         profile = null;
         notifyListeners();
         _recordError(message);
@@ -665,7 +679,7 @@ class ChatService extends ChangeNotifier {
 
   Future<void> logoutCurrentSession() async {
     _send({'type': 'logout'});
-    await StorageService.instance.clearProfile();
+    await StorageService.instance.clearProfile(reason: 'user logged out');
     profile = null;
     _cancelReconnect();
     disconnect();
@@ -1554,7 +1568,9 @@ class ChatService extends ChangeNotifier {
         notifyListeners();
         break;
       case 'session_revoked':
-        await StorageService.instance.clearProfile();
+        await StorageService.instance.clearProfile(
+          reason: 'server sent session_revoked',
+        );
         profile = null;
         _cancelReconnect();
         disconnect();

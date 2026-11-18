@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'attachment_crypto.dart' as attachment_crypto;
+import 'auth_diagnostics.dart';
 
 class CryptoService {
   CryptoService._();
@@ -261,6 +262,11 @@ class CryptoService {
       return;
     }
 
+    AuthDiagnostics.event(
+      'CryptoService: no identity key in secure storage '
+      '(private=${storedPrivateKey != null} public=${storedPublicKey != null}); '
+      'generating a NEW key pair',
+    );
     final pair = _generateKeyPair();
     final privateKey = pair.privateKey as ECPrivateKey;
     final publicKey = pair.publicKey as ECPublicKey;
@@ -400,7 +406,11 @@ class CryptoService {
   }
 
   Future<String?> _readSecureWithMigration(String key) async {
-    final secureValue = await _secureStorage.read(key: key);
+    final secureValue = await AuthDiagnostics.readSecure(
+      _secureStorage,
+      key,
+      owner: 'CryptoService',
+    );
     if (secureValue != null && secureValue.isNotEmpty) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(key);

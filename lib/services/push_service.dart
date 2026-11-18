@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import 'auth_diagnostics.dart';
 import 'locale_service.dart';
 import 'storage_service.dart';
 
@@ -95,6 +96,12 @@ Future<void> hestiaFirebaseMessagingBackgroundHandler(
   } catch (_) {
     // The app must remain usable even if Firebase is not configured.
   }
+  // This isolate shows notifications only; it reads no account data (no
+  // secure storage, no token, no key).
+  AuthDiagnostics.event(
+    'fcm background isolate: message type=${message.data['type']} '
+    '(reads no secure storage)',
+  );
   await FirebasePushService.storePendingRemoteMessage(message);
   await FirebasePushService.showNotificationForRemoteMessage(message);
 }
@@ -166,6 +173,9 @@ class FirebasePushService implements PushService {
   StreamSubscription<String>? _tokenRefreshSub;
   bool _notificationsInitialized = false;
 
+  /// How the app was started, for the startup diagnostics: set by init().
+  String launchDescription = 'unknown';
+
   void Function(String token)? onTokenRefresh;
   void Function(PushAction action)? onPushAction;
 
@@ -190,6 +200,9 @@ class FirebasePushService implements PushService {
       final launchDetails =
           await _notifications.getNotificationAppLaunchDetails();
       final launchResponse = launchDetails?.notificationResponse;
+      launchDescription = launchDetails?.didNotificationLaunchApp == true
+          ? 'notification (actionId=${launchResponse?.actionId ?? 'none'})'
+          : 'launcher/other';
       final launchAction = launchResponse == null
           ? null
           : actionFromNotificationResponse(launchResponse);
