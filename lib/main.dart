@@ -174,6 +174,15 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
         return;
       }
       AuthDiagnostics.event('incoming call dialog shown');
+      unawaited(FirebasePushService.ensureIncomingCallNotification(
+        PushAction(
+          type: PushActionType.incomingCall,
+          requestId: info.callId,
+          fromUserId: info.fromUserId,
+          fromUsername: info.fromNickname,
+          video: info.video,
+        ),
+      ));
       showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -392,10 +401,10 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     if (callId == null || callId.isEmpty) {
       return;
     }
-    // The notification is NOT cancelled here: it keeps ringing until the
-    // dialog's own ringtone is playing (IncomingCallDialog cancels it then),
-    // so the melody does not stop and restart. If the call is gone, there is
-    // no dialog, so cancel it in that case.
+    // The notification is the one source of the ringing sound and stays until
+    // the call is answered, rejected, cancelled, times out or is taken by
+    // another device (CallService.reset / CallScreen cancel it). If the call
+    // is already gone there is no dialog, so cancel it here.
     final call = CallService.instance;
     if (call.state != CallState.idle) {
       // Already ringing in the app (or busy): the dialog is on its way.

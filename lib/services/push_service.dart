@@ -537,6 +537,27 @@ class FirebasePushService implements PushService {
   static Future<void> dismissIncomingCall(PushAction action) =>
       _showMissedCallNotification(action);
 
+  /// The call arrived over the socket while the app is open (no push brought
+  /// a notification): post the same ringing notification, so the sound comes
+  /// from the same single source. Does nothing if it is already showing, which
+  /// would only restart its sound.
+  static Future<void> ensureIncomingCallNotification(
+    PushAction action,
+  ) async {
+    try {
+      final id = _notificationIdFor(action);
+      final active = await _notifications.getActiveNotifications();
+      if (active.any((notification) => notification.id == id)) {
+        return;
+      }
+      await _showIncomingCallNotification(action);
+    } catch (error) {
+      AuthDiagnostics.event(
+        'ensureIncomingCallNotification failed (${error.runtimeType})',
+      );
+    }
+  }
+
   static Future<void> _showIncomingCallNotification(PushAction action) async {
     final l10n = _notificationLocalizations();
     final body = action.video

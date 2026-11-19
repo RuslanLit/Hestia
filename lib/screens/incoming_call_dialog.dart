@@ -2,7 +2,8 @@ import 'dart:async';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // IncomingCallDialog — shown as a full-screen overlay when a call arrives.
-// Plays a ringtone while the dialog is open; stops on accept or reject.
+// The ringing itself is the call notification's sound (one source); the
+// dialog plays nothing by default.
 //
 // FIX: eliminated "BuildContext used across async gap" by:
 //   1. Capturing Navigator reference BEFORE any await call.
@@ -33,7 +34,7 @@ class IncomingCallDialog extends StatefulWidget {
 
 class _IncomingCallDialogState extends State<IncomingCallDialog> {
   late final RingtonePlayer _ringtone =
-      widget.ringtone ?? AssetRingtonePlayer();
+      widget.ringtone ?? const SilentRingtonePlayer();
   late final IncomingCallGuard _guard;
 
   // Set as soon as the user answers or declines, or the call ended by itself:
@@ -43,13 +44,7 @@ class _IncomingCallDialogState extends State<IncomingCallDialog> {
   @override
   void initState() {
     super.initState();
-    // The call notification keeps ringing until this ringtone is really
-    // playing, so the melody does not stop and restart when the app takes over.
-    unawaited(
-      _ringtone.start().whenComplete(
-            () => CallService.instance.cancelCallNotification(widget.info.callId),
-          ),
-    );
+    unawaited(_ringtone.start());
     _guard = IncomingCallGuard(
       state: CallService.instance.stateNotifier,
       currentIncomingCallId: () => CallService.instance.incomingCall?.callId,

@@ -1,44 +1,26 @@
-import 'package:audioplayers/audioplayers.dart';
-
-import 'auth_diagnostics.dart';
-
 /// The ringing sound of the in-app incoming call dialog. An interface so the
 /// dialog can be tested without audio.
+///
+/// In the app a call rings from ONE source only: its notification (channel
+/// sound with the ringtone audio attributes, repeated until the notification
+/// is removed). The dialog and the call screen play nothing themselves, so
+/// there is no second sound to hand over to and nothing to jump or duck.
 abstract class RingtonePlayer {
   Future<void> start();
   Future<void> stop();
   Future<void> dispose();
 }
 
-class AssetRingtonePlayer implements RingtonePlayer {
-  final AudioPlayer _player = AudioPlayer();
+/// What the dialog uses in the app: plays nothing.
+class SilentRingtonePlayer implements RingtonePlayer {
+  const SilentRingtonePlayer();
 
   @override
-  Future<void> start() async {
-    AuthDiagnostics.event('ringtone (dialog) start requested');
-    // Same stream as the call notification (ringtone, not media) and no
-    // audio-focus grab, so taking over from the notification neither ducks it
-    // nor changes the loudness.
-    await _player.setAudioContext(
-      AudioContext(
-        android: const AudioContextAndroid(
-          usageType: AndroidUsageType.notificationRingtone,
-          contentType: AndroidContentType.sonification,
-          audioFocus: AndroidAudioFocus.none,
-        ),
-      ),
-    );
-    await _player.setReleaseMode(ReleaseMode.loop);
-    await _player.play(AssetSource('audio/ringtone.mp3'));
-    AuthDiagnostics.event('ringtone (dialog) playing');
-  }
+  Future<void> start() async {}
 
   @override
-  Future<void> stop() {
-    AuthDiagnostics.event('ringtone (dialog) stop');
-    return _player.stop();
-  }
+  Future<void> stop() async {}
 
   @override
-  Future<void> dispose() => _player.dispose();
+  Future<void> dispose() async {}
 }
