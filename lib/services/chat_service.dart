@@ -259,9 +259,22 @@ class ChatService extends ChangeNotifier {
       return;
     }
 
+    // Local data first: the chats are there as soon as this returns. The
+    // login to the server continues in the background; whoever needs the
+    // connection (syncAfterPush) waits for [_initialConnect].
     await _activateProfile(savedProfile);
-    await connectWithProfile(savedProfile);
+    _initialConnect = () async {
+      try {
+        await connectWithProfile(savedProfile);
+      } catch (error) {
+        AuthDiagnostics.event(
+          'init: background connect failed (${error.runtimeType})',
+        );
+      }
+    }();
   }
+
+  Future<void>? _initialConnect;
 
   Future<UserProfile> login(String nickname, String password) async {
     final trimmed = nickname.trim();
@@ -612,6 +625,12 @@ class ChatService extends ChangeNotifier {
     _pushSyncInFlight = true;
     _lastPushSyncAt = now;
     try {
+      final initial = _initialConnect;
+      if (initial != null) {
+        // The start-up login is still running: do not open a second socket.
+        await initial;
+        _initialConnect = null;
+      }
       if (action.type == PushActionType.contactRequest && _isConnected) {
         requestUsers();
       } else if (_isCallAction(action) && _isConnected) {
