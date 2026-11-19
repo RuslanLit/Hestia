@@ -9,7 +9,12 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:hestia/l10n/l10n.dart';
 import 'package:hestia/services/call_service.dart';
 import 'package:hestia/services/push_service.dart';
+import 'package:hestia/services/system_channel.dart';
 import 'package:hestia/widgets/motion.dart';
+
+/// The WebRTC debug strip over the call screen. Off unless the build asks for
+/// it: flutter build ... --dart-define=SHOW_CALL_DEBUG=true
+const bool kShowCallDebug = bool.fromEnvironment('SHOW_CALL_DEBUG');
 
 class CallScreen extends StatefulWidget {
   final String peerNickname;
@@ -36,20 +41,38 @@ class CallScreen extends StatefulWidget {
 class _CallScreenState extends State<CallScreen> {
   final _call = CallService.instance;
 
+  bool _overLockscreen = false;
+  bool _notificationCleared = false;
+
   @override
   void initState() {
     super.initState();
-    // The call is answered (or being placed) here: a ringing notification for
-    // it must not stay behind.
+    _call.stateNotifier.addListener(_onCallStateChanged);
+    _syncWithState();
+  }
+
+  /// While the call is only ringing, the call notification is the one source
+  /// of the sound and must stay; once the call is answered (or placed) it must
+  /// not stay behind. The screen shows over the lock screen only while ringing.
+  void _syncWithState() {
+    final ringing = _call.state == CallState.incoming;
+    if (ringing != _overLockscreen) {
+      _overLockscreen = ringing;
+      unawaited(SystemChannel.setShowOverLockscreen(ringing));
+    }
     final callId = _call.currentCallId;
-    if (callId != null) {
+    if (!ringing &&
+        callId != null &&
+        _call.state != CallState.idle &&
+        !_notificationCleared) {
+      _notificationCleared = true;
       unawaited(FirebasePushService.cancelIncomingCallNotification(callId));
     }
-    _call.stateNotifier.addListener(_onCallStateChanged);
   }
 
   void _onCallStateChanged() {
     final s = _call.state;
+    _syncWithState();
     if (s == CallState.idle || s == CallState.ended) {
       if (!mounted) return;
       if (widget.onFinished != null) {
@@ -64,6 +87,9 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   void dispose() {
+    if (_overLockscreen) {
+      unawaited(SystemChannel.setShowOverLockscreen(false));
+    }
     _call.stateNotifier.removeListener(_onCallStateChanged);
     super.dispose();
   }
@@ -77,6 +103,12 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   String _stateLabel(BuildContext context) {
+    if (_isIncoming) {
+      final kind = (_call.incomingCall?.video ?? false)
+          ? context.l10n.videoCall
+          : context.l10n.voiceCall;
+      return '${context.l10n.incomingCall} · $kind';
+    }
     if (widget.pending &&
         (_call.state == CallState.idle || _call.state == CallState.incoming)) {
       return context.l10n.callConnecting;
@@ -89,6 +121,72 @@ class _CallScreenState extends State<CallScreen> {
       default:
         return '';
     }
+  }
+
+  bool get _isIncoming => _call.state == CallState.incoming;
+
+  void _accept() {
+    final id = _call.incomingCall?.callId;
+    if (id == null) return;
+    HestiaMotion.lightImpact();
+    unawaited(_call.acceptIncoming(id));
+  }
+
+  void _reject() {
+    final id = _call.incomingCall?.callId;
+    if (id == null) return;
+    HestiaMotion.lightImpact();
+    _call.rejectIncoming(id);
+  }
+
+  /// Accept (green handset) and reject (red, hung-up handset). Colours and
+  /// glyphs are fixed, so they look the same in every theme and state.
+  Widget _incomingButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    required String label,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: Icon(icon, color: Colors.white, size: 38),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(label, style: const TextStyle(fontSize: 13)),
+      ],
+    );
+  }
+
+  Widget _buildIncomingButtons(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _incomingButton(
+          icon: Icons.call_end,
+          color: const Color(0xFFD32F2F),
+          onTap: _reject,
+          label: context.l10n.decline,
+        ),
+        _incomingButton(
+          icon: Icons.call,
+          color: const Color(0xFF2E7D32),
+          onTap: _accept,
+          label: context.l10n.accept,
+        ),
+      ],
+    );
   }
 
   Widget _buildAudioCallBody(BuildContext context) {
@@ -170,7 +268,8 @@ class _CallScreenState extends State<CallScreen> {
               child: _call.isVideoEnabled
                   ? RTCVideoView(
                       _call.remoteRenderer,
-                      objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                      objectFit:
+                          RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
                     )
                   : _buildAudioCallBody(context),
             ),
@@ -187,12 +286,13 @@ class _CallScreenState extends State<CallScreen> {
                     child: RTCVideoView(
                       _call.localRenderer,
                       mirror: true,
-                      objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                      objectFit:
+                          RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
                     ),
                   ),
                 ),
               ),
-            if (kDebugMode)
+            if (kDebugMode && kShowCallDebug)
               Positioned(
                 left: 12,
                 right: 12,
@@ -230,32 +330,38 @@ class _CallScreenState extends State<CallScreen> {
               left: 0,
               right: 0,
               bottom: 48,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildRoundButton(
-                    icon: _call.isMuted ? Icons.mic_off : Icons.mic,
-                    color: _call.isMuted
-                        ? scheme.error
-                        : scheme.secondaryContainer,
-                    iconColor: _call.isMuted
-                        ? scheme.onError
-                        : scheme.onSecondaryContainer,
-                    onTap: _toggleMute,
-                    label: _call.isMuted
-                        ? context.l10n.unmuteCall
-                        : context.l10n.muteCall,
-                  ),
-                  _buildRoundButton(
-                    icon: Icons.call_end,
-                    color: scheme.error,
-                    iconColor: scheme.onError,
-                    onTap: _call.endCall,
-                    label: context.l10n.endCall,
-                    size: 72,
-                  ),
-                ],
-              ),
+              child: _isIncoming
+                  ? _buildIncomingButtons(context)
+                  : _call.state == CallState.idle
+                      // Not rung yet (the app is still starting): nothing to
+                      // press, no controls of a call that does not exist.
+                      ? const SizedBox.shrink()
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _buildRoundButton(
+                              icon: _call.isMuted ? Icons.mic_off : Icons.mic,
+                              color: _call.isMuted
+                                  ? scheme.error
+                                  : scheme.secondaryContainer,
+                              iconColor: _call.isMuted
+                                  ? scheme.onError
+                                  : scheme.onSecondaryContainer,
+                              onTap: _toggleMute,
+                              label: _call.isMuted
+                                  ? context.l10n.unmuteCall
+                                  : context.l10n.muteCall,
+                            ),
+                            _buildRoundButton(
+                              icon: Icons.call_end,
+                              color: scheme.error,
+                              iconColor: scheme.onError,
+                              onTap: _call.endCall,
+                              label: context.l10n.endCall,
+                              size: 72,
+                            ),
+                          ],
+                        ),
             ),
           ],
         ),

@@ -9,7 +9,6 @@ import 'l10n/l10n.dart';
 import 'screens/call_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_list_screen.dart';
-import 'screens/incoming_call_dialog.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/auth_diagnostics.dart';
@@ -148,9 +147,8 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     _theme.addListener(_refresh);
     _background.addListener(_refresh);
     _listenersAttached = true;
-    _showOnboarding =
-        StorageService.instance.loadProfile() == null &&
-            !StorageService.instance.hasSeenOnboarding;
+    _showOnboarding = StorageService.instance.loadProfile() == null &&
+        !StorageService.instance.hasSeenOnboarding;
     FirebasePushService.instance.onPushAction = _handlePushAction;
     unawaited(_drainPendingPushActions());
     _chat.onError = (message) {
@@ -169,11 +167,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       'bootstrap ready total=${total.elapsedMilliseconds}',
     );
     CallService.instance.onIncomingCall = (info) {
-      final context = _navigatorKey.currentContext;
-      if (context == null) {
-        return;
-      }
-      AuthDiagnostics.event('incoming call dialog shown');
+      AuthDiagnostics.event('incoming call: showing the call screen');
       unawaited(FirebasePushService.ensureIncomingCallNotification(
         PushAction(
           type: PushActionType.incomingCall,
@@ -183,11 +177,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
           video: info.video,
         ),
       ));
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => IncomingCallDialog(info: info),
-      );
+      _showCallScreen(info.fromNickname);
     };
     CallService.instance.onAutoAcceptCall = _openCallAndAccept;
     CallService.instance.onNoAnswer = () {
@@ -340,27 +330,38 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     }
   }
 
-  /// Opens the call screen and accepts, the same order as IncomingCallDialog:
-  /// the screen is in the stack before WebRTC starts. The route future of
-  /// push() completes only when the screen closes, so it must not be awaited.
-  void _openCallAndAccept(IncomingCallInfo info) {
+  bool _callScreenOpen = false;
+
+  /// The one call screen: it is the app's home when the app was started by the
+  /// call (see FastCallLaunch), otherwise a route pushed on top. Asking for it
+  /// while it is already there does nothing, so every way a call can arrive
+  /// (full-screen intent, socket, notification tap) ends up on the same screen,
+  /// and answering switches this same screen to the conversation.
+  void _showCallScreen(String peerNickname) {
+    if (_fastCall != null || _callScreenOpen) {
+      return;
+    }
     final navigator = _navigatorKey.currentState;
     if (navigator == null) {
       return;
     }
-    // Closes IncomingCallDialog too if it is open (its dispose stops the
-    // ringtone).
-    navigator.popUntil((route) => route.isFirst);
-    if (_fastCall != null) {
-      // The call screen is already the home screen.
-      AuthDiagnostics.event('accept: call screen already shown (fast path)');
-    } else {
-      AuthDiagnostics.event('call screen pushed (accept)');
-      unawaited(navigator.push(
-        HestiaMotion.route((_) => CallScreen(peerNickname: info.fromNickname)),
-      ));
-    }
-    unawaited(CallService.instance.acceptCall());
+    _callScreenOpen = true;
+    unawaited(
+      navigator
+          .push(HestiaMotion.route(
+            (_) => CallScreen(peerNickname: peerNickname),
+          ))
+          .whenComplete(() => _callScreenOpen = false),
+    );
+  }
+
+  /// The call was accepted from its notification: show the call screen and
+  /// accept through the single entry point (a repeat for the same call does
+  /// nothing).
+  void _openCallAndAccept(IncomingCallInfo info) {
+    AuthDiagnostics.event('accept: call screen + acceptIncoming');
+    _showCallScreen(info.fromNickname);
+    unawaited(CallService.instance.acceptIncoming(info.callId));
   }
 
   void _showCallAlreadyEnded() {
@@ -378,7 +379,8 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       return;
     }
     final call = CallService.instance;
-    if (call.state == CallState.incoming && call.incomingCall?.callId == callId) {
+    if (call.state == CallState.incoming &&
+        call.incomingCall?.callId == callId) {
       // The offer is already here (and maybe ringing in the app): accept it.
       _openCallAndAccept(call.incomingCall!);
       return;
@@ -460,8 +462,8 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       if (call.state == CallState.incoming &&
           call.incomingCall?.callId == action.requestId) {
         // Ringing in the app: reject through CallService, which sends
-        // call_rejected, removes the notification and closes the dialog.
-        call.rejectCall();
+        // call_rejected, removes the notification and closes the call screen.
+        call.rejectIncoming(action.requestId!);
       } else {
         await _chat.rejectPushCall(action);
         unawaited(FirebasePushService.cancelIncomingCallNotification(
@@ -531,23 +533,23 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
                       onFinished: _endFastCall,
                     )
                   : !_ready
-                  ? const SplashScreen(key: ValueKey('splash'))
-                  : !loggedIn && _showOnboarding
-                      ? OnboardingScreen(
-                          key: const ValueKey('onboarding'),
-                          onFinish: _finishOnboarding,
-                        )
-                      : loggedIn
-                          ? ChatListScreen(
-                              key: ValueKey('chat_list_$_homeRevision'),
-                              initialTabIndex: _homeTabIndex,
+                      ? const SplashScreen(key: ValueKey('splash'))
+                      : !loggedIn && _showOnboarding
+                          ? OnboardingScreen(
+                              key: const ValueKey('onboarding'),
+                              onFinish: _finishOnboarding,
                             )
-                          : LoginScreen(
-                              key: const ValueKey('login'),
-                              onLogin: _login,
-                              onRegister: _register,
-                              initialRegisterMode: _initialRegisterMode,
-                            ),
+                          : loggedIn
+                              ? ChatListScreen(
+                                  key: ValueKey('chat_list_$_homeRevision'),
+                                  initialTabIndex: _homeTabIndex,
+                                )
+                              : LoginScreen(
+                                  key: const ValueKey('login'),
+                                  onLogin: _login,
+                                  onRegister: _register,
+                                  initialRegisterMode: _initialRegisterMode,
+                                ),
             ),
             if (_error != null)
               Positioned(

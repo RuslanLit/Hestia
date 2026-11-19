@@ -22,6 +22,17 @@ class SystemChannel {
     }
   }
 
+  /// Shows the activity over the lock screen and wakes the display (true), or
+  /// puts it back behind the lock (false). Only for the incoming call screen.
+  static Future<void> setShowOverLockscreen(bool on) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('setShowOverLockscreen', {'on': on});
+    } catch (_) {}
+  }
+
   /// Keeps the screen on (true) or lets it sleep again (false).
   static Future<void> setKeepScreenOn(bool on) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {

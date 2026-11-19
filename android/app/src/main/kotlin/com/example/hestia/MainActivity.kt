@@ -2,6 +2,7 @@ package com.example.hestia
 
 import android.app.KeyguardManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.Process
@@ -62,6 +63,23 @@ class MainActivity : FlutterActivity() {
                                     synchronized(nativeEvents) { nativeEvents.toList() },
                             ),
                         )
+                    }
+                    // Lets the incoming call screen show over the lock screen and
+                    // wake the display, and ONLY while it is on screen (the rest of
+                    // the app must stay behind the lock).
+                    "setShowOverLockscreen" -> {
+                        val on = call.argument<Boolean>("on") ?: false
+                        runOnUiThread {
+                            if (Build.VERSION.SDK_INT >= 27) {
+                                setShowWhenLocked(on)
+                                setTurnScreenOn(on)
+                            } else {
+                                val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                                if (on) window.addFlags(flags) else window.clearFlags(flags)
+                            }
+                        }
+                        result.success(null)
                     }
                     // Keeps the screen on while a video call is running.
                     "setKeepScreenOn" -> {

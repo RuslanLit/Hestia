@@ -287,6 +287,24 @@ class CallService {
     }
   }
 
+  // ── The only entry points for answering an incoming call ─────────────────
+  // The call screen, the notification buttons and anything else go through
+  // these. Asking again for the same callId (a double tap, the button and the
+  // notification at once) does nothing.
+  final Set<String> _answeredIncoming = <String>{};
+
+  Future<void> acceptIncoming(String callId) async {
+    if (_state != CallState.incoming || incomingCall?.callId != callId) return;
+    if (!_answeredIncoming.add(callId)) return;
+    await acceptCall();
+  }
+
+  void rejectIncoming(String callId) {
+    if (_state != CallState.incoming || incomingCall?.callId != callId) return;
+    if (!_answeredIncoming.add(callId)) return;
+    rejectCall();
+  }
+
   // ── Reject incoming call ──────────────────────────────────────────────────
   void rejectCall() {
     if (_state != CallState.incoming || incomingCall == null) return;
