@@ -21,7 +21,12 @@ class StorageService {
   // First key ever seen for a contact (trust on first use). Separate from
   // _trustedPeerPrefix, which holds keys the user verified by fingerprint.
   static const _pinnedPeerPrefix = 'pinnedPeerPublicKey:';
-  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  // resetOnError: false — flutter_secure_storage 10 wipes the stored values
+  // when a read fails if this is left at its default (true). A failed read
+  // must surface as an exception instead, and never erase the account.
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false),
+  );
 
   StorageService._();
   static final StorageService instance = StorageService._();
@@ -32,9 +37,26 @@ class StorageService {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    _authToken = await _readSecureWithMigration(_keyAuthToken);
-    _publicKey = await _readSecureWithMigration(_keyPublicKey);
+    secureReadFailed = false;
+    try {
+      _authToken = await _readSecureWithMigration(_keyAuthToken);
+      _publicKey = await _readSecureWithMigration(_keyPublicKey);
+    } catch (error) {
+      // The read threw (not "empty"): the account is probably still there.
+      // Keep everything, report it, and let the caller decide.
+      secureReadFailed = true;
+      _authToken = null;
+      _publicKey = null;
+      AuthDiagnostics.event(
+        'StorageService.init: secure storage unreadable '
+        '(${error.runtimeType}); account kept, not cleared',
+      );
+    }
   }
+
+  /// True when the last [init] could not read the token because secure storage
+  /// threw. The saved profile must then not be wiped.
+  bool secureReadFailed = false;
 
   // Returns null if user has never registered
   UserProfile? loadProfile() {
@@ -162,7 +184,7 @@ class StorageService {
   }
 
   Future<String?> _readSecureWithMigration(String key) async {
-    final secureValue = await AuthDiagnostics.readSecure(
+    final secureValue = await AuthDiagnostics.readSecureRetrying(
       _secureStorage,
       key,
       owner: 'StorageService',

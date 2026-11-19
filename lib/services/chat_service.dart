@@ -246,6 +246,13 @@ class ChatService extends ChangeNotifier {
       'hasToken=$hasToken hasPublicKey=${savedProfile.publicKey != null}',
     );
     if (!hasToken) {
+      if (StorageService.instance.secureReadFailed) {
+        AuthDiagnostics.event(
+          'init: secure storage threw while reading the token; '
+          'account kept, not connecting',
+        );
+        return;
+      }
       await StorageService.instance.clearProfile(
         reason: 'init: empty auth token read from secure storage',
       );
@@ -332,7 +339,18 @@ class ChatService extends ChangeNotifier {
     }
 
     _authCompleter = Completer<UserProfile>();
-    final publicKey = await CryptoService.instance.publicKeyBase64();
+    final String publicKey;
+    try {
+      publicKey = await CryptoService.instance.publicKeyBase64();
+    } catch (error) {
+      // Keys could not be read (the read threw): do not generate a new pair
+      // and do not touch the account.
+      AuthDiagnostics.event(
+        'connectWithProfile: identity key unreadable (${error.runtimeType}); '
+        'account kept, not connecting',
+      );
+      return;
+    }
     final device = await _devicePayload();
     await loadBackendConfig();
     _openSocket(

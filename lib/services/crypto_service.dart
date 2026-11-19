@@ -16,7 +16,12 @@ class CryptoService {
   static const _publicKeyPref = 'hestia_ecdh_public_key_v1';
   static const _messagePrefix = 'HESTIA_TEXT_V1:';
   static const _attachmentPrefix = 'HESTIA_FILE_V1:';
-  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  // resetOnError: false — flutter_secure_storage 10 wipes the stored values
+  // when a read fails if this is left at its default (true). A failed read
+  // must surface as an exception instead, and never erase the account.
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false),
+  );
 
   final ECDomainParameters _domain = ECDomainParameters('secp256r1');
   ECPrivateKey? _privateKey;
@@ -406,7 +411,7 @@ class CryptoService {
   }
 
   Future<String?> _readSecureWithMigration(String key) async {
-    final secureValue = await AuthDiagnostics.readSecure(
+    final secureValue = await AuthDiagnostics.readSecureRetrying(
       _secureStorage,
       key,
       owner: 'CryptoService',
