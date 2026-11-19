@@ -537,19 +537,14 @@ class FirebasePushService implements PushService {
   static Future<void> dismissIncomingCall(PushAction action) =>
       _showMissedCallNotification(action);
 
-  /// The call arrived over the socket while the app is open (no push brought
-  /// a notification): post the same ringing notification, so the sound comes
-  /// from the same single source. Does nothing if it is already showing, which
-  /// would only restart its sound.
+  /// The call arrived over the socket while the app is open: post the same
+  /// ringing notification the push would, so the sound has one source. If the
+  /// notification is already showing nothing is posted (see
+  /// [_showIncomingCallNotification]).
   static Future<void> ensureIncomingCallNotification(
     PushAction action,
   ) async {
     try {
-      final id = _notificationIdFor(action);
-      final active = await _notifications.getActiveNotifications();
-      if (active.any((notification) => notification.id == id)) {
-        return;
-      }
       await _showIncomingCallNotification(action);
     } catch (error) {
       AuthDiagnostics.event(
@@ -559,6 +554,20 @@ class FirebasePushService implements PushService {
   }
 
   static Future<void> _showIncomingCallNotification(PushAction action) async {
+    // A call is announced by a push AND, with the app alive, by the socket:
+    // two posts of the same notification. The second one is an update, which
+    // the system mutes as "recently noisy" and the ringing sound of the first
+    // is stopped within milliseconds (seen on a Note 5: NotificationService
+    // "Muting recently noisy", SystemUI player started and stopped 10 ms
+    // apart). So whoever comes second must not post at all.
+    final id = _notificationIdFor(action);
+    final active = await _notifications.getActiveNotifications();
+    if (active.any((notification) => notification.id == id)) {
+      AuthDiagnostics.event(
+        'incoming call notification already showing; not posting it again',
+      );
+      return;
+    }
     final l10n = _notificationLocalizations();
     final body = action.video
         ? l10n.incomingVideoCallNotification
