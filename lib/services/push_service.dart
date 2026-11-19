@@ -33,6 +33,8 @@ enum PushActionType {
   rejectCall,
   // The caller hung up before the call was answered.
   callCancelled,
+  // The "End call" button of the ongoing-call notification.
+  endCall,
 }
 
 class PushAction {
@@ -61,6 +63,7 @@ class PushAction {
         'accept_call' => PushActionType.acceptCall,
         'reject_call' => PushActionType.rejectCall,
         'call_cancelled' => PushActionType.callCancelled,
+        'end_call' => PushActionType.endCall,
         _ => PushActionType.message,
       },
       messageId: json['messageId'] as String?,
@@ -79,6 +82,7 @@ class PushAction {
           PushActionType.acceptCall => 'accept_call',
           PushActionType.rejectCall => 'reject_call',
           PushActionType.callCancelled => 'call_cancelled',
+          PushActionType.endCall => 'end_call',
         },
         if (messageId != null) 'messageId': messageId,
         if (requestId != null) 'requestId': requestId,
@@ -186,6 +190,9 @@ class FirebasePushService implements PushService {
   static final _insistentFlag = Int32List.fromList(<int>[4]);
   static const actionAcceptCall = 'accept_call';
   static const actionRejectCall = 'reject_call';
+  static const actionEndCall = 'end_call';
+  static const _ongoingChannelId = 'hestia_ongoing_call';
+  static const _ongoingNotificationId = 2147000001;
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
 
@@ -264,7 +271,8 @@ class FirebasePushService implements PushService {
         _handleRemoteMessageAction(message);
       });
 
-      final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+      final initialMessage =
+          await FirebaseMessaging.instance.getInitialMessage();
       if (initialMessage != null) {
         unawaited(storePendingRemoteMessage(initialMessage));
       }
@@ -334,7 +342,8 @@ class FirebasePushService implements PushService {
     return rawItems
         .map((item) {
           try {
-            return PushAction.fromJson(jsonDecode(item) as Map<String, dynamic>);
+            return PushAction.fromJson(
+                jsonDecode(item) as Map<String, dynamic>);
           } catch (_) {
             return null;
           }
@@ -399,8 +408,8 @@ class FirebasePushService implements PushService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(callChannel);
-    final androidNotifications = _notifications
-        .resolvePlatformSpecificImplementation<
+    final androidNotifications =
+        _notifications.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await androidNotifications?.requestNotificationsPermission();
     await androidNotifications?.requestFullScreenIntentPermission();
@@ -574,6 +583,82 @@ class FirebasePushService implements PushService {
   static Future<void> dismissIncomingCall(PushAction action) =>
       _showMissedCallNotification(action);
 
+  /// "Call in progress · name": an ongoing, silent notification that is also
+  /// the notification of a foreground service of type microphone (camera for
+  /// video), so the microphone keeps working with the screen off or the app in
+  /// the background. Has an "End call" button; tapping it opens the app.
+  static Future<void> startOngoingCall({
+    required String peerName,
+    required bool video,
+  }) async {
+    try {
+      final l10n = _notificationLocalizations();
+      final android = _notifications.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          _ongoingChannelId,
+          l10n.callInProgress,
+          importance: Importance.low,
+          playSound: false,
+          enableVibration: false,
+        ),
+      );
+      await android?.startForegroundService(
+        id: _ongoingNotificationId,
+        title: 'Hestia',
+        body: '${l10n.callInProgress} · $peerName',
+        payload: jsonEncode({'type': 'ongoing_call'}),
+        notificationDetails: AndroidNotificationDetails(
+          _ongoingChannelId,
+          l10n.callInProgress,
+          importance: Importance.low,
+          priority: Priority.low,
+          category: AndroidNotificationCategory.call,
+          visibility: NotificationVisibility.public,
+          ongoing: true,
+          autoCancel: false,
+          playSound: false,
+          enableVibration: false,
+          onlyAlertOnce: true,
+          icon: '@mipmap/launcher_icon',
+          actions: [
+            AndroidNotificationAction(
+              actionEndCall,
+              l10n.endCall,
+              cancelNotification: false,
+              semanticAction: SemanticAction.none,
+            ),
+          ],
+        ),
+        foregroundServiceTypes: {
+          AndroidServiceForegroundType.foregroundServiceTypeMicrophone,
+          if (video) AndroidServiceForegroundType.foregroundServiceTypeCamera,
+        },
+      );
+      AuthDiagnostics.event(
+          'ongoing call notification + foreground service on');
+    } catch (error) {
+      AuthDiagnostics.event(
+        'ongoing call notification failed (${error.runtimeType})',
+      );
+    }
+  }
+
+  /// Ends the ongoing-call notification and its foreground service. Safe to
+  /// call when there is none.
+  static Future<void> stopOngoingCall() async {
+    try {
+      await _notifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.stopForegroundService();
+      await _notifications.cancel(id: _ongoingNotificationId);
+      AuthDiagnostics.event(
+          'ongoing call notification + foreground service off');
+    } catch (_) {}
+  }
+
   /// The call arrived over the socket while the app is open: post the same
   /// ringing notification the push would, so the sound has one source. If the
   /// notification is already showing nothing is posted (see
@@ -662,6 +747,9 @@ class FirebasePushService implements PushService {
     final action = _actionFromPayload(response.payload);
     if (action == null) {
       return null;
+    }
+    if (response.actionId == actionEndCall) {
+      return const PushAction(type: PushActionType.endCall);
     }
     if (action.type == PushActionType.incomingCall &&
         (response.actionId == actionRejectCall ||

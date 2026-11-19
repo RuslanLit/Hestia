@@ -15,10 +15,16 @@
     <!-- Android 13+ notifications for messages, requests, and incoming calls. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Incoming call notification behavior. Hestia does not run a foreground service. -->
+    <!-- Incoming call notification behavior. The only foreground service is the one of a call in progress (see below). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- A call keeps the microphone (camera for video) open with the screen off
+         or the app in the background: a foreground service of that type, with
+         the "Call in progress" notification, is what keeps it from being cut. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 
     <application
         android:label="Hestia"
@@ -30,6 +36,11 @@
         <!-- flutter_local_notifications does not declare this itself; without it
              the "Reject" button of the call notification (a broadcast action)
              goes nowhere: no callback, the notification is not even removed. -->
+        <service
+            android:name="com.dexterous.flutterlocalnotifications.ForegroundService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="microphone|camera" />
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
             android:exported="false" />

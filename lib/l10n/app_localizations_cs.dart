@@ -541,6 +541,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callConnecting => 'Připojování...';
 
   @override
+  String get callInProgress => 'Probíhá hovor';
+
+  @override
   String get connected => 'Připojeno';
 
   @override

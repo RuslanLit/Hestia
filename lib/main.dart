@@ -180,6 +180,19 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       _showCallScreen(info.fromNickname);
     };
     CallService.instance.onAutoAcceptCall = _openCallAndAccept;
+    CallService.instance.onMediaReady = () {
+      final call = CallService.instance;
+      final peerId = call.currentPeerId;
+      final name = call.incomingCall?.fromNickname ??
+          (peerId == null ? '' : _chat.peerNameFor(peerId));
+      unawaited(FirebasePushService.startOngoingCall(
+        peerName: name,
+        video: call.isVideoEnabled,
+      ));
+    };
+    CallService.instance.onCallFinished = () {
+      unawaited(FirebasePushService.stopOngoingCall());
+    };
     CallService.instance.onNoAnswer = () {
       final context = _navigatorKey.currentContext;
       if (!mounted || context == null) {
@@ -251,6 +264,8 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     FirebasePushService.instance.onPushAction = null;
     CallService.instance.onIncomingCall = null;
     CallService.instance.onAutoAcceptCall = null;
+    CallService.instance.onMediaReady = null;
+    CallService.instance.onCallFinished = null;
     CallService.instance.onNoAnswer = null;
     CallService.instance.cancelAutoAccept();
     CallService.instance.onError = null;
@@ -436,6 +451,17 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
         await _acceptCallFromNotification(action);
       } else {
         await _openIncomingCallFromNotification(action);
+      }
+      return;
+    }
+    if (action.type == PushActionType.endCall) {
+      AuthDiagnostics.event('end call from the ongoing notification');
+      final call = CallService.instance;
+      if (call.state == CallState.connected ||
+          call.state == CallState.calling) {
+        call.endCall();
+      } else {
+        unawaited(FirebasePushService.stopOngoingCall());
       }
       return;
     }

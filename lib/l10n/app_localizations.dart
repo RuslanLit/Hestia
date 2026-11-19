@@ -1080,6 +1080,12 @@ abstract class AppLocalizations {
   /// **'Connecting...'**
   String get callConnecting;
 
+  /// No description provided for @callInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Call in progress'**
+  String get callInProgress;
+
   /// No description provided for @connected.
   ///
   /// In en, this message translates to:

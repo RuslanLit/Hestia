@@ -543,6 +543,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callConnecting => 'Connecting...';
 
   @override
+  String get callInProgress => 'Call in progress';
+
+  @override
   String get connected => 'З\'єднано';
 
   @override

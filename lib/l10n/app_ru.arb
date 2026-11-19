@@ -162,6 +162,7 @@
   "anotherCallActive": "Другой звонок уже активен",
   "calling": "Вызов...",
   "callConnecting": "Соединение...",
+  "callInProgress": "Идёт звонок",
   "connected": "Соединено",
   "muteCall": "Выключить микрофон",
   "unmuteCall": "Включить микрофон",

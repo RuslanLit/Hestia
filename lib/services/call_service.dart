@@ -121,6 +121,14 @@ class CallService {
   /// Called once for every finished call, to put it in the chat history.
   void Function(CallLogEntry)? onCallLogged;
 
+  /// The microphone (and camera) of a call is open: from here until the call
+  /// ends the app must keep running with the screen off or in the background
+  /// (foreground service + ongoing notification).
+  void Function()? onMediaReady;
+
+  /// The call is over, however it ended.
+  void Function()? onCallFinished;
+
   /// The user accepted [callId] from a notification but the offer has not
   /// arrived yet. [onFailed] runs if it never does, or the call is gone.
   void expectAutoAccept(String callId, {required VoidCallback onFailed}) {
@@ -142,6 +150,9 @@ class CallService {
 
   /// Id of the call that is ringing or in progress.
   String? get currentCallId => incomingCall?.callId ?? _activeCallId;
+
+  /// The other side of the call that is ringing or in progress.
+  String? get currentPeerId => incomingCall?.fromUserId ?? _remotePeerId;
   void Function(String)? onError;
 
   static const _defaultIceServers = [
@@ -561,6 +572,7 @@ class CallService {
       track.enabled = true;
     }
     _debug('local stream created');
+    onMediaReady?.call();
     _debug('audio tracks count=${localAudioTracks.length}');
     _debug('video tracks count=${localVideoTracks.length}');
 
@@ -677,6 +689,7 @@ class CallService {
       // notification and sound must not outlive it.
       unawaited(cancelCallNotification(ringing.callId));
     }
+    onCallFinished?.call();
     final logged = _callLog.finish(reason);
     if (logged != null) {
       onCallLogged?.call(logged);

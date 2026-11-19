@@ -550,6 +550,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callConnecting => 'Conectando...';
 
   @override
+  String get callInProgress => 'Llamada en curso';
+
+  @override
   String get connected => 'Conectado';
 
   @override

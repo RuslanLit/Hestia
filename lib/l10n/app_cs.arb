@@ -49,6 +49,7 @@
   "voiceCall": "Hlasový hovor",
   "calling": "Volání...",
   "callConnecting": "Připojování...",
+  "callInProgress": "Probíhá hovor",
   "connected": "Připojeno",
   "endCall": "Ukončit",
   "languageEnglish": "English",

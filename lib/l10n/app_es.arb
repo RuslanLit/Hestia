@@ -49,6 +49,7 @@
   "voiceCall": "Llamada de voz",
   "calling": "Llamando...",
   "callConnecting": "Conectando...",
+  "callInProgress": "Llamada en curso",
   "connected": "Conectado",
   "endCall": "Finalizar",
   "languageEnglish": "English",

@@ -274,6 +274,7 @@
   "anotherCallActive": "Another call is already active",
   "calling": "Calling...",
   "callConnecting": "Connecting...",
+  "callInProgress": "Call in progress",
   "connected": "Connected",
   "muteCall": "Mute",
   "unmuteCall": "Unmute",

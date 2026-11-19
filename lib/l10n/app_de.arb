@@ -49,6 +49,7 @@
   "voiceCall": "Sprachanruf",
   "calling": "Anrufen...",
   "callConnecting": "Verbindung wird hergestellt...",
+  "callInProgress": "Anruf läuft",
   "connected": "Verbunden",
   "endCall": "Beenden",
   "languageEnglish": "English",
