@@ -392,15 +392,22 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     if (callId == null || callId.isEmpty) {
       return;
     }
-    // The app's ringing screen takes over from the notification, so the phone
-    // does not ring twice.
-    unawaited(FirebasePushService.cancelIncomingCallNotification(callId));
+    // The notification is NOT cancelled here: it keeps ringing until the
+    // dialog's own ringtone is playing (IncomingCallDialog cancels it then),
+    // so the melody does not stop and restart. If the call is gone, there is
+    // no dialog, so cancel it in that case.
     final call = CallService.instance;
     if (call.state != CallState.idle) {
       // Already ringing in the app (or busy): the dialog is on its way.
       return;
     }
-    call.expectCallOffer(callId, onFailed: _showCallAlreadyEnded);
+    call.expectCallOffer(
+      callId,
+      onFailed: () {
+        unawaited(FirebasePushService.cancelIncomingCallNotification(callId));
+        _showCallAlreadyEnded();
+      },
+    );
     await _chat.syncAfterPush(action);
   }
 

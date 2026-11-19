@@ -43,7 +43,13 @@ class _IncomingCallDialogState extends State<IncomingCallDialog> {
   @override
   void initState() {
     super.initState();
-    unawaited(_ringtone.start());
+    // The call notification keeps ringing until this ringtone is really
+    // playing, so the melody does not stop and restart when the app takes over.
+    unawaited(
+      _ringtone.start().whenComplete(
+            () => CallService.instance.cancelCallNotification(widget.info.callId),
+          ),
+    );
     _guard = IncomingCallGuard(
       state: CallService.instance.stateNotifier,
       currentIncomingCallId: () => CallService.instance.incomingCall?.callId,
