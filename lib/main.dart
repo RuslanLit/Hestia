@@ -64,15 +64,25 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
   }
 
   Future<void> _bootstrap() async {
-    await AppConfig.init();
-    await StorageService.instance.init();
-    await LocaleService.instance.init();
-    await ThemeService.instance.init();
-    await BackgroundService.instance.init();
-    await MicroOnboardingService.instance.init();
-    await RetentionService.instance.init();
-    await DiagnosticService.instance.init();
-    await FirebasePushService.instance.init();
+    final total = Stopwatch()..start();
+    Future<void> step(String name, Future<void> Function() run) async {
+      final watch = Stopwatch()..start();
+      await run();
+      AuthDiagnostics.event(
+        'bootstrap step=$name ms=${watch.elapsedMilliseconds} '
+        'total=${total.elapsedMilliseconds}',
+      );
+    }
+
+    await step('AppConfig', AppConfig.init);
+    await step('Storage', StorageService.instance.init);
+    await step('Locale', LocaleService.instance.init);
+    await step('Theme', ThemeService.instance.init);
+    await step('Background', BackgroundService.instance.init);
+    await step('MicroOnboarding', MicroOnboardingService.instance.init);
+    await step('Retention', RetentionService.instance.init);
+    await step('Diagnostic', DiagnosticService.instance.init);
+    await step('Firebase', FirebasePushService.instance.init);
     unawaited(_logStartup());
     // The app can be started in the background (by a push): tell the server
     // the right state from the first login on.
@@ -80,7 +90,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     if (startState != null && startState != AppLifecycleState.resumed) {
       _chat.setClientAppState('background');
     }
-    await ChatService.instance.init();
+    await step('ChatService.init', ChatService.instance.init);
     if (!mounted) {
       return;
     }
@@ -103,6 +113,9 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     setState(() {
       _ready = true;
     });
+    AuthDiagnostics.event(
+      'bootstrap ready total=${total.elapsedMilliseconds}',
+    );
     CallService.instance.onIncomingCall = (info) {
       final context = _navigatorKey.currentContext;
       if (context == null) {
@@ -254,6 +267,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     // Closes IncomingCallDialog too if it is open (its dispose stops the
     // ringtone).
     navigator.popUntil((route) => route.isFirst);
+    AuthDiagnostics.event('call screen pushed (accept)');
     unawaited(navigator.push(
       HestiaMotion.route((_) => CallScreen(peerNickname: info.fromNickname)),
     ));

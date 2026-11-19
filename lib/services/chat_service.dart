@@ -1468,6 +1468,7 @@ class ChatService extends ChangeNotifier {
         _cancelReconnect();
         _setConnectionStatus(ServerConnectionStatus.connected);
         _logConnection('auth_ok received userId=${_shortId(user.userId)}');
+        AuthDiagnostics.event('auth_ok received');
         _sendClientAppState();
         if (_authCompleter != null && !_authCompleter!.isCompleted) {
           _authCompleter!.complete(user);
