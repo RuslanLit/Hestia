@@ -161,6 +161,7 @@
   "callFailed": "Звонок не удался: {error}",
   "anotherCallActive": "Другой звонок уже активен",
   "calling": "Вызов...",
+  "callConnecting": "Соединение...",
   "connected": "Соединено",
   "muteCall": "Выключить микрофон",
   "unmuteCall": "Включить микрофон",

@@ -273,6 +273,7 @@
   },
   "anotherCallActive": "Another call is already active",
   "calling": "Calling...",
+  "callConnecting": "Connecting...",
   "connected": "Connected",
   "muteCall": "Mute",
   "unmuteCall": "Unmute",

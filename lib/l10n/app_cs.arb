@@ -48,6 +48,7 @@
   "incomingCall": "Příchozí hovor",
   "voiceCall": "Hlasový hovor",
   "calling": "Volání...",
+  "callConnecting": "Připojování...",
   "connected": "Připojeno",
   "endCall": "Ukončit",
   "languageEnglish": "English",

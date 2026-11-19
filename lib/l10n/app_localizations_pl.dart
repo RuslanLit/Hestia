@@ -545,6 +545,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get calling => 'Dzwonienie...';
 
   @override
+  String get callConnecting => 'Connecting...';
+
+  @override
   String get connected => 'Połączono';
 
   @override

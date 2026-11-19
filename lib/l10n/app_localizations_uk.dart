@@ -540,6 +540,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get calling => 'Виклик...';
 
   @override
+  String get callConnecting => 'Connecting...';
+
+  @override
   String get connected => 'З\'єднано';
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -29,13 +30,46 @@ import 'widgets/motion.dart';
 import 'widgets/notifications.dart';
 import 'widgets/ui_kit.dart';
 
+/// The app was started by a call notification (the "Accept" button or the
+/// full-screen call). The call screen is the first thing on the screen, before
+/// anything is loaded; the rest of the start-up runs behind it.
+class FastCallLaunch {
+  final String peerNickname;
+  const FastCallLaunch(this.peerNickname);
+
+  static FastCallLaunch? from(Map<String, dynamic>? info) {
+    final payload = info?['payload'];
+    if (payload is! String || payload.isEmpty) {
+      return null;
+    }
+    try {
+      final json = jsonDecode(payload);
+      if (json is! Map<String, dynamic>) {
+        return null;
+      }
+      final type = json['type'];
+      if (type != 'accept_call' && type != 'incoming_call') {
+        return null;
+      }
+      final name = json['fromUsername'];
+      return FastCallLaunch(name is String ? name : '');
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const HestiaApp());
+  // Our own channel, answered by MainActivity: no plugin start-up involved.
+  final info = await SystemChannel.launchInfo();
+  runApp(HestiaApp(fastCall: FastCallLaunch.from(info)));
 }
 
 class HestiaApp extends StatefulWidget {
-  const HestiaApp({super.key});
+  const HestiaApp({super.key, this.fastCall});
+
+  final FastCallLaunch? fastCall;
 
   @override
   State<HestiaApp> createState() => _HestiaAppState();
@@ -55,10 +89,18 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
   bool _initialRegisterMode = false;
   String? _error;
   Timer? _errorTimer;
+  FastCallLaunch? _fastCall;
+  Timer? _fastCallTimeout;
 
   @override
   void initState() {
     super.initState();
+    _fastCall = widget.fastCall;
+    if (_fastCall != null) {
+      AuthDiagnostics.event('fast call screen shown before bootstrap');
+      // Safety net: if nothing came of the call, show the normal app.
+      _fastCallTimeout = Timer(const Duration(seconds: 40), _endFastCall);
+    }
     WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap());
   }
@@ -74,15 +116,22 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       );
     }
 
-    await step('AppConfig', AppConfig.init);
-    await step('Storage', StorageService.instance.init);
-    await step('Locale', LocaleService.instance.init);
-    await step('Theme', ThemeService.instance.init);
-    await step('Background', BackgroundService.instance.init);
-    await step('MicroOnboarding', MicroOnboardingService.instance.init);
-    await step('Retention', RetentionService.instance.init);
-    await step('Diagnostic', DiagnosticService.instance.init);
-    await step('Firebase', FirebasePushService.instance.init);
+    // AppConfig and Storage first (the first SharedPreferences call is slow
+    // on a cold start and both wait for it), together; the rest does not
+    // depend on them or on each other.
+    await Future.wait([
+      step('AppConfig', AppConfig.init),
+      step('Storage', StorageService.instance.init),
+    ]);
+    await Future.wait([
+      step('Locale', LocaleService.instance.init),
+      step('Theme', ThemeService.instance.init),
+      step('Background', BackgroundService.instance.init),
+      step('MicroOnboarding', MicroOnboardingService.instance.init),
+      step('Retention', RetentionService.instance.init),
+      step('Diagnostic', DiagnosticService.instance.init),
+      step('Firebase', FirebasePushService.instance.init),
+    ]);
     unawaited(_logStartup());
     // The app can be started in the background (by a push): tell the server
     // the right state from the first login on.
@@ -113,6 +162,9 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     setState(() {
       _ready = true;
     });
+    if (_chat.profile == null) {
+      _endFastCall();
+    }
     AuthDiagnostics.event(
       'bootstrap ready total=${total.elapsedMilliseconds}',
     );
@@ -142,6 +194,21 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       }
       _showTransientError(message);
     };
+  }
+
+  void _endFastCall() {
+    _fastCallTimeout?.cancel();
+    if (_fastCall == null) {
+      return;
+    }
+    AuthDiagnostics.event('fast call screen closed');
+    if (mounted) {
+      setState(() {
+        _fastCall = null;
+      });
+    } else {
+      _fastCall = null;
+    }
   }
 
   void _showTransientError(String message) {
@@ -180,6 +247,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     }
     WidgetsBinding.instance.removeObserver(this);
     _errorTimer?.cancel();
+    _fastCallTimeout?.cancel();
     _chat.onError = null;
     FirebasePushService.instance.onPushAction = null;
     CallService.instance.onIncomingCall = null;
@@ -274,14 +342,20 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     // Closes IncomingCallDialog too if it is open (its dispose stops the
     // ringtone).
     navigator.popUntil((route) => route.isFirst);
-    AuthDiagnostics.event('call screen pushed (accept)');
-    unawaited(navigator.push(
-      HestiaMotion.route((_) => CallScreen(peerNickname: info.fromNickname)),
-    ));
+    if (_fastCall != null) {
+      // The call screen is already the home screen.
+      AuthDiagnostics.event('accept: call screen already shown (fast path)');
+    } else {
+      AuthDiagnostics.event('call screen pushed (accept)');
+      unawaited(navigator.push(
+        HestiaMotion.route((_) => CallScreen(peerNickname: info.fromNickname)),
+      ));
+    }
     unawaited(CallService.instance.acceptCall());
   }
 
   void _showCallAlreadyEnded() {
+    _endFastCall();
     final context = _navigatorKey.currentContext;
     if (!mounted || context == null) {
       return;
@@ -418,7 +492,14 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
               duration: HestiaMotion.slow,
               switchInCurve: HestiaMotion.curve,
               switchOutCurve: Curves.easeInOut,
-              child: !_ready
+              child: _fastCall != null
+                  ? CallScreen(
+                      key: const ValueKey('fast_call'),
+                      peerNickname: _fastCall!.peerNickname,
+                      pending: true,
+                      onFinished: _endFastCall,
+                    )
+                  : !_ready
                   ? const SplashScreen(key: ValueKey('splash'))
                   : !loggedIn && _showOnboarding
                       ? OnboardingScreen(

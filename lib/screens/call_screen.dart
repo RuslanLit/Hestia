@@ -13,7 +13,21 @@ import 'package:hestia/widgets/motion.dart';
 
 class CallScreen extends StatefulWidget {
   final String peerNickname;
-  const CallScreen({super.key, required this.peerNickname});
+
+  /// Shown before the app has finished starting (see FastCallLaunch in
+  /// main.dart): the call state is still idle and the label says "connecting".
+  final bool pending;
+
+  /// Called instead of popping the route when the call is over, for a screen
+  /// that is the app's home and has nothing to pop to.
+  final VoidCallback? onFinished;
+
+  const CallScreen({
+    super.key,
+    required this.peerNickname,
+    this.pending = false,
+    this.onFinished,
+  });
 
   @override
   State<CallScreen> createState() => _CallScreenState();
@@ -37,7 +51,12 @@ class _CallScreenState extends State<CallScreen> {
   void _onCallStateChanged() {
     final s = _call.state;
     if (s == CallState.idle || s == CallState.ended) {
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      if (widget.onFinished != null) {
+        widget.onFinished!();
+      } else {
+        Navigator.of(context).pop();
+      }
     } else {
       if (mounted) setState(() {});
     }
@@ -58,6 +77,10 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   String _stateLabel(BuildContext context) {
+    if (widget.pending &&
+        (_call.state == CallState.idle || _call.state == CallState.incoming)) {
+      return context.l10n.callConnecting;
+    }
     switch (_call.state) {
       case CallState.calling:
         return context.l10n.calling;

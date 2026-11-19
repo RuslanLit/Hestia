@@ -48,6 +48,7 @@
   "incomingCall": "Eingehender Anruf",
   "voiceCall": "Sprachanruf",
   "calling": "Anrufen...",
+  "callConnecting": "Verbindung wird hergestellt...",
   "connected": "Verbunden",
   "endCall": "Beenden",
   "languageEnglish": "English",

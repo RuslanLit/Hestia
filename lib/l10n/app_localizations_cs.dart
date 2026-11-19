@@ -538,6 +538,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get calling => 'Volání...';
 
   @override
+  String get callConnecting => 'Připojování...';
+
+  @override
   String get connected => 'Připojeno';
 
   @override

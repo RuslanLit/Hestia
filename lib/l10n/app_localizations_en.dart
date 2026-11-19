@@ -537,6 +537,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calling => 'Calling...';
 
   @override
+  String get callConnecting => 'Connecting...';
+
+  @override
   String get connected => 'Connected';
 
   @override

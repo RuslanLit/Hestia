@@ -541,6 +541,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get calling => 'Вызов...';
 
   @override
+  String get callConnecting => 'Соединение...';
+
+  @override
   String get connected => 'Соединено';
 
   @override

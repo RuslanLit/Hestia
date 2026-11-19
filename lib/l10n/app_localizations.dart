@@ -1074,6 +1074,12 @@ abstract class AppLocalizations {
   /// **'Calling...'**
   String get calling;
 
+  /// No description provided for @callConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting...'**
+  String get callConnecting;
+
   /// No description provided for @connected.
   ///
   /// In en, this message translates to:

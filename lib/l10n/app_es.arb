@@ -48,6 +48,7 @@
   "incomingCall": "Llamada entrante",
   "voiceCall": "Llamada de voz",
   "calling": "Llamando...",
+  "callConnecting": "Conectando...",
   "connected": "Conectado",
   "endCall": "Finalizar",
   "languageEnglish": "English",

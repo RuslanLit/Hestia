@@ -56,6 +56,8 @@ class MainActivity : FlutterActivity() {
                                 "interactive" to power.isInteractive,
                                 "fromHistory" to
                                     (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0),
+                                "actionId" to intent?.getStringExtra("actionId"),
+                                "payload" to intent?.getStringExtra("payload"),
                                 "nativeEvents" to
                                     synchronized(nativeEvents) { nativeEvents.toList() },
                             ),

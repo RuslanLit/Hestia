@@ -548,6 +548,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get calling => 'Anrufen...';
 
   @override
+  String get callConnecting => 'Verbindung wird hergestellt...';
+
+  @override
   String get connected => 'Verbunden';
 
   @override
