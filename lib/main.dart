@@ -421,6 +421,9 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
   }
 
   Future<void> _handlePushAction(PushAction action) async {
+    AuthDiagnostics.event(
+      'push action: ${action.type.name} callId=${action.requestId}',
+    );
     if (action.type == PushActionType.incomingCall ||
         action.type == PushActionType.acceptCall) {
       if (_chat.profile == null &&
@@ -452,7 +455,19 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     }
 
     if (action.type == PushActionType.rejectCall) {
-      await _chat.rejectPushCall(action);
+      AuthDiagnostics.event('reject from notification: handling in the app');
+      final call = CallService.instance;
+      if (call.state == CallState.incoming &&
+          call.incomingCall?.callId == action.requestId) {
+        // Ringing in the app: reject through CallService, which sends
+        // call_rejected, removes the notification and closes the dialog.
+        call.rejectCall();
+      } else {
+        await _chat.rejectPushCall(action);
+        unawaited(FirebasePushService.cancelIncomingCallNotification(
+          action.requestId ?? '',
+        ));
+      }
       return;
     }
 

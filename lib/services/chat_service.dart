@@ -696,6 +696,12 @@ class ChatService extends ChangeNotifier {
       return;
     }
     try {
+      final initial = _initialConnect;
+      if (initial != null) {
+        // The start-up login is still running: wait for it instead of
+        // replacing its socket.
+        await initial;
+      }
       if (!_isConnected) {
         await reconnect();
       }

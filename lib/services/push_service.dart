@@ -13,6 +13,8 @@ import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../build_info.dart';
 import 'auth_diagnostics.dart';
+import 'background_call_reject.dart';
+import 'call_action_bridge.dart';
 import 'locale_service.dart';
 import 'storage_service.dart';
 
@@ -110,9 +112,28 @@ Future<void> hestiaFirebaseMessagingBackgroundHandler(
 @pragma('vm:entry-point')
 void hestiaNotificationBackgroundHandler(NotificationResponse response) {
   final action = FirebasePushService.actionFromNotificationResponse(response);
-  if (action != null) {
-    unawaited(FirebasePushService.storePendingAction(action));
+  AuthDiagnostics.event(
+    'notification response (callback isolate): actionId=${response.actionId} '
+    'type=${action?.type.name}',
+  );
+  if (action == null) {
+    return;
   }
+  // This isolate cannot reach CallService. A running app listens on a port:
+  // hand the action to it. Otherwise (app not running) do what can be done
+  // here: reject a call over a short socket, and keep the action for the app.
+  if (CallActionBridge.forward(action)) {
+    return;
+  }
+  unawaited(() async {
+    var handled = false;
+    if (action.type == PushActionType.rejectCall) {
+      handled = await BackgroundCallReject.reject(action);
+    }
+    if (!handled) {
+      await FirebasePushService.storePendingAction(action);
+    }
+  }());
 }
 
 class PushRegistration {
@@ -189,6 +210,8 @@ class FirebasePushService implements PushService {
       _log('FCM disabled on this platform.');
       return;
     }
+    // Notification buttons that run in another isolate reach the app here.
+    CallActionBridge.register(_onForwardedAction);
 
     try {
       FirebaseMessaging.onBackgroundMessage(
@@ -320,6 +343,16 @@ class FirebasePushService implements PushService {
         .toList();
   }
 
+  void _onForwardedAction(PushAction action) {
+    final handler = onPushAction;
+    if (handler != null) {
+      handler(action);
+    } else {
+      // The app is still starting: it drains these once it is ready.
+      unawaited(storePendingAction(action));
+    }
+  }
+
   Future<void> _initLocalNotifications() async {
     if (_notificationsInitialized) {
       return;
@@ -329,6 +362,10 @@ class FirebasePushService implements PushService {
       settings: const InitializationSettings(android: android),
       onDidReceiveNotificationResponse: (response) {
         final action = actionFromNotificationResponse(response);
+        AuthDiagnostics.event(
+          'notification response (main isolate): actionId=${response.actionId} '
+          'type=${action?.type.name} handler=${onPushAction != null}',
+        );
         if (action != null) {
           onPushAction?.call(action);
         }
