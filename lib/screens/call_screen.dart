@@ -53,12 +53,17 @@ class _CallScreenState extends State<CallScreen> {
 
   /// While the call is only ringing, the call notification is the one source
   /// of the sound and must stay; once the call is answered (or placed) it must
-  /// not stay behind. The screen shows over the lock screen only while ringing.
+  /// not stay behind.
   void _syncWithState() {
     final ringing = _call.state == CallState.incoming;
-    if (ringing != _overLockscreen) {
-      _overLockscreen = ringing;
-      unawaited(SystemChannel.setShowOverLockscreen(ringing));
+    // Over the lock screen for the whole call (ringing AND conversation), like
+    // a phone app; back behind the lock only when the call is over.
+    final inCall = ringing ||
+        _call.state == CallState.calling ||
+        _call.state == CallState.connected;
+    if (inCall != _overLockscreen) {
+      _overLockscreen = inCall;
+      unawaited(SystemChannel.setShowOverLockscreen(inCall));
     }
     final callId = _call.currentCallId;
     if (!ringing &&
