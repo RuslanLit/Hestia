@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'services/auth_diagnostics.dart';
+
 class AppConfig {
   static const _serverKey = 'serverUrl';
   static const officialWebsite = 'https://hestiachat.site';
@@ -24,7 +26,11 @@ class AppConfig {
   static String _legacyBlobDownloadPath = '/download_blob/{blobId}';
 
   static Future<void> init() async {
+    final watch = Stopwatch()..start();
     final prefs = await SharedPreferences.getInstance();
+    AuthDiagnostics.event(
+      'AppConfig SharedPreferences.getInstance ms=${watch.elapsedMilliseconds}',
+    );
     final saved = prefs.getString(_serverKey);
     if (saved != null && saved.trim().isNotEmpty) {
       if (_shouldResetSavedServer(saved)) {

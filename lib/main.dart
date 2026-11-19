@@ -121,6 +121,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       if (context == null) {
         return;
       }
+      AuthDiagnostics.event('incoming call dialog shown');
       showDialog<void>(
         context: context,
         barrierDismissible: false,
