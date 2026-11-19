@@ -2,13 +2,42 @@ package com.example.hestia
 
 import android.app.KeyguardManager
 import android.content.Intent
+import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        record("onCreate", intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        record("onNewIntent", intent)
+        super.onNewIntent(intent)
+    }
+
+    // Native timeline of how the activity was reached, before Dart runs:
+    // wall-clock time, ms since this process started, the intent action and
+    // the notification actionId (only that, never other extras).
+    private fun record(name: String, intent: Intent?) {
+        val sinceProcessStart =
+            SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+        val line = "native $name at=${System.currentTimeMillis()} " +
+            "processAgeMs=$sinceProcessStart " +
+            "action=${intent?.action ?: "none"} " +
+            "actionId=${intent?.getStringExtra("actionId") ?: "none"} " +
+            "extraKeys=${intent?.extras?.keySet()?.joinToString(",") ?: "none"}"
+        Log.i("HestiaLaunch", line)
+        synchronized(nativeEvents) { nativeEvents.add(line) }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
@@ -27,6 +56,8 @@ class MainActivity : FlutterActivity() {
                                 "interactive" to power.isInteractive,
                                 "fromHistory" to
                                     (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0),
+                                "nativeEvents" to
+                                    synchronized(nativeEvents) { nativeEvents.toList() },
                             ),
                         )
                     }
@@ -49,5 +80,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL = "hestia/system"
+        private val nativeEvents = mutableListOf<String>()
     }
 }

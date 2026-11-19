@@ -241,6 +241,12 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
   /// locked, next to what secure storage returned (logged where it is read).
   Future<void> _logStartup() async {
     final info = await SystemChannel.launchInfo();
+    final nativeEvents = info?['nativeEvents'];
+    if (nativeEvents is List) {
+      for (final line in nativeEvents) {
+        AuthDiagnostics.event('$line');
+      }
+    }
     AuthDiagnostics.event(
       'start: launch=${FirebasePushService.instance.launchDescription} '
       'intentAction=${info?['action']} keyguardLocked=${info?['keyguardLocked']} '
