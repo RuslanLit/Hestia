@@ -27,6 +27,12 @@
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="true">
+        <!-- flutter_local_notifications does not declare this itself; without it
+             the "Reject" button of the call notification (a broadcast action)
+             goes nowhere: no callback, the notification is not even removed. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
