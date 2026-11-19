@@ -16,6 +16,18 @@ class AssetRingtonePlayer implements RingtonePlayer {
   @override
   Future<void> start() async {
     AuthDiagnostics.event('ringtone (dialog) start requested');
+    // Same stream as the call notification (ringtone, not media) and no
+    // audio-focus grab, so taking over from the notification neither ducks it
+    // nor changes the loudness.
+    await _player.setAudioContext(
+      AudioContext(
+        android: const AudioContextAndroid(
+          usageType: AndroidUsageType.notificationRingtone,
+          contentType: AndroidContentType.sonification,
+          audioFocus: AndroidAudioFocus.none,
+        ),
+      ),
+    );
     await _player.setReleaseMode(ReleaseMode.loop);
     await _player.play(AssetSource('audio/ringtone.mp3'));
     AuthDiagnostics.event('ringtone (dialog) playing');
