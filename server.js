@@ -78,8 +78,13 @@ const MAX_TEXT_BYTES = Number(process.env.MAX_TEXT_BYTES || 64 * 1024);
 const MAX_CALL_SDP_BYTES = Number(process.env.MAX_CALL_SDP_BYTES || 128 * 1024);
 const MAX_CALL_ICE_BYTES = Number(process.env.MAX_CALL_ICE_BYTES || 8 * 1024);
 const MAX_PUBLIC_KEY_BYTES = Number(process.env.MAX_PUBLIC_KEY_BYTES || 256);
-const SESSION_MAX_AGE_MS = Number(
-  process.env.SESSION_MAX_AGE_MS || 30 * 24 * 60 * 60 * 1000,
+// A session expires after this long WITHOUT activity (lastActiveAt), not this
+// long after it was created. SESSION_MAX_AGE_MS is the old name of the same
+// setting and is still read.
+const SESSION_MAX_IDLE_MS = Number(
+  process.env.SESSION_MAX_IDLE_MS ||
+    process.env.SESSION_MAX_AGE_MS ||
+    180 * 24 * 60 * 60 * 1000,
 );
 const OFFLINE_QUEUE_RECIPIENT_MAX_BYTES = Number(
   process.env.OFFLINE_QUEUE_RECIPIENT_MAX_BYTES || 250 * MB,
@@ -1033,6 +1038,9 @@ function createSession(user, msg, token = createAuthToken()) {
     createdAt: now,
   };
   session.token = token;
+  // A password login on a known device issues a new token: the session starts
+  // over, so its createdAt is the time of this login.
+  session.createdAt = now;
   session.deviceName = String(msg.deviceName || 'Unknown device').trim() || 'Unknown device';
   session.platform = String(msg.platform || 'unknown').trim() || 'unknown';
   session.appVersion = normalizeAppVersion(msg.appVersion || session.appVersion);
@@ -1171,14 +1179,14 @@ function findSessionByToken(user, token) {
   const now = Date.now();
   let changed = false;
   user.sessions = sessions.filter((session) => {
-    const createdAt = Date.parse(session.createdAt || session.lastActiveAt || '');
-    const expired = Number.isFinite(createdAt) && now - createdAt > SESSION_MAX_AGE_MS;
+    const lastActive = Date.parse(session.lastActiveAt || session.createdAt || '');
+    const expired = Number.isFinite(lastActive) && now - lastActive > SESSION_MAX_IDLE_MS;
     if (expired) {
       changed = true;
       logWarn(
         `[session] expired and removed userId=${shortId(user.id)} sessionId=${shortId(session.id)} ` +
-        `deviceId=${shortId(session.deviceId)} ageDays=${((now - createdAt) / 86400000).toFixed(1)} ` +
-        `lastActive=${session.lastActiveAt || 'unknown'}`,
+        `deviceId=${shortId(session.deviceId)} idleDays=${((now - lastActive) / 86400000).toFixed(1)} ` +
+        `created=${session.createdAt || 'unknown'} lastActive=${session.lastActiveAt || 'unknown'}`,
       );
       return false;
     }
