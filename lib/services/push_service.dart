@@ -521,12 +521,16 @@ class FirebasePushService implements PushService {
 
   /// Removes the ringing notification of [callId], e.g. once the call screen
   /// is open and the call is being answered.
-  static Future<void> cancelIncomingCallNotification(String callId) =>
-      _notifications.cancel(
-        id: _notificationIdFor(
-          PushAction(type: PushActionType.incomingCall, requestId: callId),
-        ),
-      );
+  static Future<void> cancelIncomingCallNotification(String callId) {
+    AuthDiagnostics.event(
+      'call notification cancel caller=${AuthDiagnostics.caller(frames: 2)}',
+    );
+    return _notifications.cancel(
+      id: _notificationIdFor(
+        PushAction(type: PushActionType.incomingCall, requestId: callId),
+      ),
+    );
+  }
 
   /// Called when the app is running and learns that a ringing call was
   /// cancelled (push or socket).

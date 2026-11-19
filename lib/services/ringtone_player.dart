@@ -1,5 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 
+import 'auth_diagnostics.dart';
+
 /// The ringing sound of the in-app incoming call dialog. An interface so the
 /// dialog can be tested without audio.
 abstract class RingtonePlayer {
@@ -13,12 +15,17 @@ class AssetRingtonePlayer implements RingtonePlayer {
 
   @override
   Future<void> start() async {
+    AuthDiagnostics.event('ringtone (dialog) start requested');
     await _player.setReleaseMode(ReleaseMode.loop);
     await _player.play(AssetSource('audio/ringtone.mp3'));
+    AuthDiagnostics.event('ringtone (dialog) playing');
   }
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() {
+    AuthDiagnostics.event('ringtone (dialog) stop');
+    return _player.stop();
+  }
 
   @override
   Future<void> dispose() => _player.dispose();
