@@ -121,3 +121,8 @@ artifacts/
 lib/firebase_options.dart
 android/app/google-services.json
 !archive/android-foreground-service/
+
+# Firebase service account (server side)
+secrets/
+fcm.json
+*-firebase-adminsdk-*.json

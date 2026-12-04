@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Started by Termux:Boot: wake lock, SSH, then the termux-services daemon
+# (hestia, nginx).
+termux-wake-lock
+pgrep -x sshd >/dev/null || sshd
+. /data/data/com.termux/files/usr/etc/profile.d/start-services.sh
