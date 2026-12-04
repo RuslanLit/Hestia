@@ -3,8 +3,10 @@
 const dotenvResult = require('dotenv').config();
 const WebSocket = require('ws');
 const fs = require('fs');
+const { pipeline } = require('stream');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 const crypto = require('crypto');
 const { createSQLiteStore } = require('./storage/sqlite_store');
 
@@ -12,6 +14,9 @@ const uuidv4 = () => crypto.randomUUID();
 
 const LISTEN_TARGET = process.env.PORT || process.env.SOCKET || process.env.LISTEN_SOCKET || '3000';
 const PORT = /^\d+$/.test(LISTEN_TARGET) ? Number(LISTEN_TARGET) : LISTEN_TARGET;
+// Bind address for the TCP port. Empty keeps Node's default (all interfaces);
+// set HOST=127.0.0.1 when a reverse proxy on the same machine is the only client.
+const HOST = String(process.env.HOST || '').trim();
 const DB_FILE = path.resolve(process.env.DB_FILE || path.join(__dirname, 'hestia.sqlite'));
 const PUBLIC_DIR = resolvePublicDir();
 // At startup the server deletes every file in these directories that its
@@ -510,6 +515,8 @@ function blobIsReferenced(blobId) {
   );
 }
 
+const UPLOAD_TMP_MAX_AGE_MS = 60 * 60 * 1000;
+
 function cleanupStoredAttachmentBlobs() {
   ensureAttachmentBlobDir();
   const now = Date.now();
@@ -537,6 +544,11 @@ function cleanupStoredAttachmentBlobs() {
       continue;
     }
     try {
+      // A .tmp file may belong to an upload that is still running.
+      if (fileName.endsWith('.tmp') &&
+          now - fs.statSync(filePath).mtimeMs < UPLOAD_TMP_MAX_AGE_MS) {
+        continue;
+      }
       fs.unlinkSync(filePath);
       removed += 1;
     } catch (error) {
@@ -757,6 +769,39 @@ function allClientSockets() {
   return Array.from(clients.values()).flatMap((sockets) => Array.from(sockets));
 }
 
+// Error boundary: an exception thrown for one request, message or timer tick is
+// logged and does not terminate the server process.
+function runSafely(label, fn, onError) {
+  const handle = (error) => {
+    logWarn(`[error] ${label}: ${error?.stack || error}`);
+    if (!onError) {
+      return;
+    }
+    try {
+      onError(error);
+    } catch (nested) {
+      logWarn(`[error] ${label} (error handler): ${nested.message}`);
+    }
+  };
+  try {
+    const result = fn();
+    if (result && typeof result.then === 'function') {
+      result.then(undefined, handle);
+    }
+  } catch (error) {
+    handle(error);
+  }
+}
+
+function streamFile(filePath, res) {
+  pipeline(fs.createReadStream(filePath), res, (error) => {
+    // A client that goes away mid-download is normal.
+    if (error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+      logWarn(`[http] file send failed: ${error.message}`);
+    }
+  });
+}
+
 function readRequestBody(req, maxBytes = 1024 * 1024) {
   return new Promise((resolve) => {
     let raw = '';
@@ -895,7 +940,7 @@ function serveLandingStatic(req, res, url) {
           res.end();
           return true;
         }
-        fs.createReadStream(appIndexPath).pipe(res);
+        streamFile(appIndexPath, res);
         return true;
       }
     }
@@ -916,7 +961,7 @@ function serveLandingStatic(req, res, url) {
     res.end();
     return true;
   }
-  fs.createReadStream(filePath).pipe(res);
+  streamFile(filePath, res);
   return true;
 }
 
@@ -928,8 +973,23 @@ function requireAdmin(req, res) {
   return true;
 }
 
+// X-Forwarded-For is trusted only when the TCP peer is 127.0.0.1 (the local
+// reverse proxy); anyone else could write whatever they like into it.
+const TRUSTED_PROXY_ADDRESSES = new Set(['127.0.0.1', '::ffff:127.0.0.1']);
+
+function resolveClientAddress(req) {
+  const peer = req.socket?.remoteAddress || 'unknown';
+  if (!TRUSTED_PROXY_ADDRESSES.has(peer)) {
+    return peer;
+  }
+  // The proxy appends the address it saw, so only the last entry is its own;
+  // earlier entries come from the client and can be forged.
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+  return net.isIP(forwarded) ? forwarded : peer;
+}
+
 function clientAddress(ws) {
-  return ws._socket?.remoteAddress || 'unknown';
+  return ws.clientAddress || ws._socket?.remoteAddress || 'unknown';
 }
 
 function bucketAllowed(map, key, limit, windowMs) {
@@ -1684,7 +1744,7 @@ function schedulePresence(userId) {
   }
   const timer = setTimeout(() => {
     presenceTimers.delete(userId);
-    broadcastPresence(userId);
+    runSafely('presence broadcast', () => broadcastPresence(userId));
   }, PRESENCE_DEBOUNCE_MS);
   presenceTimers.set(userId, timer);
 }
@@ -2999,9 +3059,35 @@ function handleUploadBlob(req, res) {
     return jsonResponse(res, 413, { error: 'Attachment is too large.' });
   }
   const out = fs.createWriteStream(tmpPath, { encoding: 'utf8' });
+  let failed = false;
+  const removeTmp = () => {
+    try { fs.rmSync(tmpPath, { force: true }); } catch {}
+  };
+  const failUpload = (error) => {
+    if (failed) {
+      return;
+    }
+    failed = true;
+    logWarn(`[blob] upload failed blobId=${blobId}: ${error.message}`);
+    out.destroy();
+    removeTmp();
+    req.resume();
+    if (!res.headersSent && !res.destroyed) {
+      jsonResponse(res, 500, { error: 'Attachment upload failed.' });
+    }
+  };
+  out.on('error', failUpload);
+  // The client went away before sending the whole body.
+  res.on('close', () => {
+    if (!req.complete && !failed) {
+      failed = true;
+      out.destroy();
+      removeTmp();
+    }
+  });
 
   req.on('data', (chunk) => {
-    if (rejected) {
+    if (rejected || failed) {
       return;
     }
     sizeBytes += chunk.length;
@@ -3020,7 +3106,16 @@ function handleUploadBlob(req, res) {
   });
 
   req.on('end', () => {
-    out.end(() => {
+    if (failed) {
+      return;
+    }
+    out.end((writeError) => runSafely('upload finish', () => {
+      if (writeError) {
+        return failUpload(writeError);
+      }
+      if (failed) {
+        return;
+      }
       if (rejected || invalidPayloadChars || !prefix.startsWith('HESTIA_FILE_V1:')) {
         try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
         return jsonResponse(res, 400, { error: 'Attachment validation failed.' });
@@ -3067,12 +3162,14 @@ function handleUploadBlob(req, res) {
         sizeBytes,
         expiresAt: blob.expiresAt,
       });
-    });
+    }, failUpload));
   });
 
   req.on('error', () => {
-    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
-    if (!res.headersSent) {
+    failed = true;
+    out.destroy();
+    removeTmp();
+    if (!res.headersSent && !res.destroyed) {
       jsonResponse(res, 400, { error: 'Attachment upload failed.' });
     }
   });
@@ -3116,7 +3213,7 @@ function handleDownloadBlob(req, res) {
     'Content-Length': String(blob.sizeBytes || fs.statSync(filePath).size),
     'Access-Control-Allow-Origin': '*',
   });
-  fs.createReadStream(filePath).pipe(res);
+  streamFile(filePath, res);
 }
 
 function backendConfigPayload() {
@@ -3150,13 +3247,18 @@ function backendConfigPayload() {
 }
 
 const server = http.createServer();
-server.on('request', async (req, res) => {
+async function handleHttpRequest(req, res) {
   if (req.method === 'OPTIONS') {
     jsonResponse(res, 204, {});
     return;
   }
 
-  const url = requestUrl(req);
+  let url;
+  try {
+    url = requestUrl(req);
+  } catch {
+    return jsonResponse(res, 400, { error: 'Bad request' });
+  }
 
   if (req.method === 'POST' &&
       (url.pathname === '/api/upload_blob' || url.pathname === '/upload_blob')) {
@@ -3229,25 +3331,37 @@ server.on('request', async (req, res) => {
   }
 
   jsonResponse(res, 404, { error: 'Not found' });
+}
+
+server.on('request', (req, res) => {
+  runSafely('http request', () => handleHttpRequest(req, res), () => {
+    if (!res.headersSent) {
+      jsonResponse(res, 500, { error: 'Internal error' });
+    } else {
+      res.destroy();
+    }
+  });
 });
+
 const wss = new WebSocket.Server({
   noServer: true,
   maxPayload: WS_MAX_PAYLOAD_BYTES,
 });
 
 server.on('upgrade', (req, socket, head) => {
-  const url = requestUrl(req);
-  if (url.pathname !== '/ws') {
-    socket.destroy();
-    return;
-  }
-
-  wss.handleUpgrade(req, socket, head, (ws) => {
-    wss.emit('connection', ws, req);
-  });
+  runSafely('websocket upgrade', () => {
+    if (requestUrl(req).pathname !== '/ws') {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
+  }, () => socket.destroy());
 });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  ws.clientAddress = resolveClientAddress(req);
   ws.isAlive = true;
   ws.appState = 'foreground';
   // Without an 'error' listener any malformed or oversized frame from a client
@@ -3259,7 +3373,7 @@ wss.on('connection', (ws) => {
   ws.on('pong', () => {
     ws.isAlive = true;
   });
-  ws.on('message', (raw) => {
+  const handleMessage = (raw) => {
     ws.isAlive = true;
     if (raw.length > WS_MAX_PAYLOAD_BYTES ||
         (!ws.userId && raw.length > WS_PREAUTH_MAX_BYTES)) {
@@ -3269,6 +3383,9 @@ wss.on('connection', (ws) => {
     try {
       msg = JSON.parse(raw);
     } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') {
       return;
     }
 
@@ -3372,9 +3489,15 @@ wss.on('connection', (ws) => {
     if (typeof msg.type === 'string' && msg.type.startsWith('call_')) {
       return relayCallSignal(ws, msg);
     }
+  };
+
+  ws.on('message', (raw) => {
+    runSafely('websocket message', () => handleMessage(raw), () => {
+      send(ws, { type: 'error', message: 'Invalid request' });
+    });
   });
 
-  ws.on('close', () => {
+  const handleClose = () => {
     if (!ws.userId) {
       return;
     }
@@ -3385,7 +3508,8 @@ wss.on('connection', (ws) => {
       schedulePresence(ws.userId);
     }
     requeueUnacked(ws);
-  });
+  };
+  ws.on('close', () => runSafely('websocket close', handleClose));
 });
 
 if (typeof PORT === 'string') {
@@ -3402,7 +3526,9 @@ server.on('error', (error) => {
   console.error(`[server] failed to start: ${error.stack || error.message}`);
 });
 
-server.listen(PORT, () => {
+const listenArgs = typeof PORT === 'number' && HOST ? [PORT, HOST] : [PORT];
+
+server.listen(...listenArgs, () => {
   if (typeof PORT === 'string') {
     try {
       fs.chmodSync(PORT, 0o777);
@@ -3410,11 +3536,14 @@ server.listen(PORT, () => {
       logInfo(`[server] unable to chmod socket ${PORT}: ${error.message}`);
     }
   }
-  const listenLabel = typeof PORT === 'number' ? `http://localhost:${PORT}` : PORT;
+  const listenLabel = typeof PORT === 'number' ? `http://${HOST || 'localhost'}:${PORT}` : PORT;
   logInfo(`Hestia relay server is listening on ${listenLabel}`);
 });
 
-setInterval(runQueueMaintenance, QUEUE_CLEANUP_INTERVAL_MS).unref();
+setInterval(
+  () => runSafely('queue maintenance', runQueueMaintenance),
+  QUEUE_CLEANUP_INTERVAL_MS,
+).unref();
 
 let heartbeatTimer = null;
 if (WS_PING_INTERVAL_MS > 0) {
