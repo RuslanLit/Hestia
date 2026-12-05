@@ -2,39 +2,19 @@
   "version": "0.6.20",
   "build": "20",
   "releasedAt": "2026-05-22T00:00:00Z",
-  "releaseNotesUrl": "https://github.com/RuslanLit/Hestia/releases/tag/v0.6.20-android-localized-wakeup",
-  "checksumsUrl": "https://github.com/RuslanLit/Hestia/releases/download/v0.6.20-android-localized-wakeup/SHA256-0.6.20-localized.txt",
-  "notes": "Hestia 0.6.20 is an Android-first public build. Android split APKs are available by ABI; other platforms are planned.",
-  "release_notes_url": "https://github.com/RuslanLit/Hestia/releases/tag/v0.6.20-android-localized-wakeup",
-  "downloads_url": "https://github.com/RuslanLit/Hestia/releases/tag/v0.6.20-android-localized-wakeup",
-  "apk_url": "https://github.com/RuslanLit/Hestia/releases/download/v0.6.20-android-localized-wakeup/hestia-0.6.20-android-arm64-v8a.apk",
+  "notes": "A new version is being prepared. Downloads are temporarily unavailable.",
   "platforms": {
     "androidArm64": {
-      "available": true,
-      "recommended": true,
-      "abi": "arm64-v8a",
-      "file": "hestia-0.6.20-android-arm64-v8a.apk",
-      "url": "https://github.com/RuslanLit/Hestia/releases/download/v0.6.20-android-localized-wakeup/hestia-0.6.20-android-arm64-v8a.apk",
-      "sha256": "b462531570eb616346f5ff7057ea08f82be73957c671efc348ae668bce20df03",
-      "sizeBytes": 36047697
+      "available": false,
+      "reason": "A new version is being prepared. Downloads are temporarily unavailable."
     },
     "androidArmv7": {
-      "available": true,
-      "recommended": false,
-      "abi": "armeabi-v7a",
-      "file": "hestia-0.6.20-android-armeabi-v7a.apk",
-      "url": "https://github.com/RuslanLit/Hestia/releases/download/v0.6.20-android-localized-wakeup/hestia-0.6.20-android-armeabi-v7a.apk",
-      "sha256": "b797f13a927679966a550a02afdf0b387555c2b6387027c2dd9c55314cc54e4f",
-      "sizeBytes": 28712967
+      "available": false,
+      "reason": "A new version is being prepared. Downloads are temporarily unavailable."
     },
     "androidX64": {
-      "available": true,
-      "recommended": false,
-      "abi": "x86_64",
-      "file": "hestia-0.6.20-android-x86_64.apk",
-      "url": "https://github.com/RuslanLit/Hestia/releases/download/v0.6.20-android-localized-wakeup/hestia-0.6.20-android-x86_64.apk",
-      "sha256": "03f334637fbf0c4b92c596d714f1ac723222bb98bbe471831fd3845398a2657e",
-      "sizeBytes": 41441290
+      "available": false,
+      "reason": "A new version is being prepared. Downloads are temporarily unavailable."
     },
     "web": {
       "available": false,

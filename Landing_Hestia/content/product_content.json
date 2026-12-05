@@ -5,7 +5,7 @@
       "hero": {
         "eyebrow": "Android public build available now",
         "title": "Hestia",
-        "body": "Hestia is currently available as ABI-specific Android APKs from the official GitHub Release. ARM64 is recommended for most phones; ARMv7 and x86_64 remain available for compatibility."
+        "body": "Your personal space to talk with family, close friends and small teams: messages, files and calls, with local history and a server of your choice."
       },
       "featuresIntro": {
         "eyebrow": "Made for your circle",
@@ -55,7 +55,7 @@
         "title": "Four steps from install to conversation.",
         "steps": [
           {
-            "title": "Choose the Android APK",
+            "title": "Get the Android app",
             "body": "Use ARM64 for most phones, ARMv7 for older 32-bit devices, or x86_64 for emulators and rare Intel/ChromeOS devices."
           },
           {
@@ -84,7 +84,7 @@
       "downloads": {
         "eyebrow": "Android available now",
         "title": "Downloads",
-        "body": "Choose the Android APK that matches your device. Web, Windows, Linux, macOS, and iOS are planned and do not have public downloads yet.",
+        "body": "Android is the current platform. Web, Windows, Linux, macOS, and iOS are planned and do not have public downloads yet.",
         "releaseDetails": "View release details",
         "releaseNotes": "Release notes",
         "openWeb": "Open Hestia Web",

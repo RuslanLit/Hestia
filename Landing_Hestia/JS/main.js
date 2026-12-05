@@ -66,6 +66,12 @@ function applyDownloadLinks() {
       return;
     }
 
+    if (config.available === false) {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      return;
+    }
+
     link.href = config.url;
     link.textContent = config.cardLabel;
     link.rel = key === "web" ? "noopener noreferrer" : "";
@@ -215,6 +221,13 @@ function setRecommendedDownload(platformKey) {
   });
 
   if (!primaryDownload || !platformNote) {
+    return;
+  }
+
+  if (releaseConfig.downloadsPaused) {
+    primaryDownload.removeAttribute("href");
+    primaryDownload.textContent = "New version in preparation";
+    platformNote.textContent = "A new version is being prepared. Downloads are temporarily unavailable.";
     return;
   }
 

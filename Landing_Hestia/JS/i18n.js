@@ -9,6 +9,24 @@
   }
   let sharedProductContent = null;
 
+  // Shown instead of the download buttons while release.downloadsPaused is set.
+  const androidKeys = ["android", "androidArmv7", "androidX64"];
+  const pausedText = {
+    uk: ["Готується нова версія", "Готується нова версія. Завантаження тимчасово вимкнено."],
+    ru: ["Готовится новая версия", "Готовится новая версия. Скачивание временно отключено."],
+    en: ["New version in preparation", "A new version is being prepared. Downloads are temporarily unavailable."],
+    pl: ["Przygotowujemy nową wersję", "Przygotowujemy nową wersję. Pobieranie jest chwilowo wyłączone."],
+    es: ["Nueva versión en preparación", "Estamos preparando una nueva versión. Las descargas no están disponibles por ahora."],
+    cs: ["Připravujeme novou verzi", "Připravujeme novou verzi. Stahování je dočasně vypnuté."],
+    de: ["Neue Version in Vorbereitung", "Eine neue Version wird vorbereitet. Downloads sind vorübergehend nicht verfügbar."],
+  };
+  function paused() {
+    return pausedText[window.HestiaLang] || pausedText.en;
+  }
+  function isPaused(key) {
+    return Boolean(release.downloadsPaused) && androidKeys.includes(key);
+  }
+
   const names = {
     uk: "Українська",
     ru: "Русский",
@@ -851,7 +869,16 @@
     const shared =
       sharedProductContent?.locales?.[lang] ||
       sharedProductContent?.locales?.en;
-    return shared ? mergeSharedProductContent(base, shared) : base;
+    const data = shared ? mergeSharedProductContent(base, shared) : base;
+    if (!release.downloadsPaused) {
+      return data;
+    }
+    const [short, long] = paused();
+    return {
+      ...data,
+      landing: { ...data.landing, eyebrow: short, downloadsCopy: long },
+      downloads: { ...data.downloads, copy: long, sectionCopy: long, installSteps: [long] },
+    };
   }
 
   function mergeSharedProductContent(base, shared) {
@@ -1077,6 +1104,9 @@
   }
 
   function platformDescription(key) {
+    if (isPaused(key)) {
+      return paused()[1];
+    }
     const descriptions = {
       android: {
         en: "Recommended for most modern Android phones and tablets.",
@@ -1338,7 +1368,7 @@
     const available = platform.available !== false && !!platform.url;
     const action = available
       ? `<a class="button button-download" href="${platform.url}" rel="noopener">${escapeHtml(platformLabel(key, 2))}</a>`
-      : `<span class="button button-disabled" aria-disabled="true">${escapeHtml(langData().downloads.unavailable || "Coming later")}</span>`;
+      : `<span class="button button-disabled" aria-disabled="true">${escapeHtml(isPaused(key) ? paused()[0] : langData().downloads.unavailable || "Coming later")}</span>`;
     return `<article class="download-card${wide}${available ? "" : " is-disabled"}" data-platform-card="${key}"><div><h3>${escapeHtml(platformLabel(key, 0))}</h3><p>${escapeHtml(platformDescription(key))}</p></div>${action}</article>`;
   }
 
@@ -1370,7 +1400,7 @@
     const available = p.available !== false && !!p.url;
     const action = available
       ? `<a class="button button-download" href="${p.url}" rel="noopener">${escapeHtml(platformLabel(key, 2))}</a>`
-      : `<span class="button button-disabled" aria-disabled="true">${escapeHtml(d.downloads.unavailable || "Coming later")}</span>`;
+      : `<span class="button button-disabled" aria-disabled="true">${escapeHtml(isPaused(key) ? paused()[0] : d.downloads.unavailable || "Coming later")}</span>`;
     const publicNote = available
       ? `<p class="release-status">${escapeHtml(p.publicNote || "Direct APK download from the official Hestia release.")}</p>`
       : `<p class="release-status">${escapeHtml(platformDescription(key))}</p>`;
@@ -1473,6 +1503,17 @@
       card.classList.toggle("is-recommended", card.dataset.platformCard === detected);
     });
     if (!primary || !note) return;
+    if (release.downloadsPaused) {
+      primary.textContent = paused()[0];
+      primary.removeAttribute("href");
+      primary.setAttribute("aria-disabled", "true");
+      primary.className = "button button-disabled";
+      note.textContent = paused()[1];
+      // There is no release page to point to either.
+      document.querySelector('.download-page-hero a[href="#release-list"].button-secondary')?.remove();
+      document.querySelector(".release-install")?.remove();
+      return;
+    }
     if (!detected || !platforms[detected] || platforms[detected].available === false) {
       primary.textContent = platformLabel("android", 1);
       primary.href = platforms.android?.url || release.releasePageUrl || "#";
