@@ -1,0 +1,5 @@
+#!/bin/sh
+# Blocks a push that would publish secrets. See scripts/git-hooks/README.md.
+# Anything that goes wrong here also blocks the push: a missing python3 or a
+# crashed check exits non-zero, and git then pushes nothing.
+exec python3 "$(dirname "$0")/check_secrets.py" "$@"
