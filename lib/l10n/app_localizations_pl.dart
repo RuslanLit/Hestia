@@ -470,7 +470,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String peerKeyChangedCall(String name) {
-    return 'Klucz szyfrowania użytkownika $name zmienił się. Sprawdź odcisk przed połączeniem.';
+    return 'Klucz szyfrowania użytkownika $name się zmienił. Otwórz czat i sprawdź go.';
   }
 
   @override
@@ -507,7 +507,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get sendingBlockedKeyChanged =>
-      'Wysyłanie jest zablokowane, dopóki ponownie nie zweryfikujesz tego kontaktu.';
+      'Wiadomości i połączenia są wstrzymane, dopóki ponownie nie porównasz numeru bezpieczeństwa.';
 
   @override
   String get keyTrusted => 'Ten klucz jest zaufany na tym urządzeniu.';
@@ -764,4 +764,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get contactFingerprint => 'Klucz rozmówcy';
+
+  @override
+  String get acceptNewKey => 'Zaakceptuj nowy klucz';
+
+  @override
+  String get pausedNewKey =>
+      'Klucz się zmienił, zwykle po ponownej instalacji aplikacji. Wiadomości i połączenia są wstrzymane, dopóki nie zaakceptujesz nowego klucza.';
 }

@@ -463,7 +463,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String peerKeyChangedCall(String name) {
-    return '$name\'s encryption key changed. Verify the fingerprint before calling.';
+    return '$name\'s encryption key changed. Open the chat and check it.';
   }
 
   @override
@@ -500,7 +500,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendingBlockedKeyChanged =>
-      'Sending is blocked until you verify this contact again.';
+      'Messages and calls are paused until you compare the safety number again.';
 
   @override
   String get keyTrusted => 'This key is trusted on this device.';
@@ -754,4 +754,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactFingerprint => 'Contact\'s key';
+
+  @override
+  String get acceptNewKey => 'Accept new key';
+
+  @override
+  String get pausedNewKey =>
+      'The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key.';
 }

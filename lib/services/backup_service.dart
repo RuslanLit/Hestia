@@ -83,6 +83,7 @@ class BackupService {
       'profile': profile.toJson(),
       'cryptoIdentity': await CryptoService.instance.exportIdentityForBackup(),
       'trustedPeerKeys': StorageService.instance.exportTrustedPeerKeys(),
+      'pinnedPeerKeys': StorageService.instance.exportPinnedPeerKeys(),
       'localData': {
         'conversations':
             conversations.map((conversation) => conversation.toJson()).toList(),
@@ -154,6 +155,10 @@ class BackupService {
     );
     await StorageService.instance.importTrustedPeerKeys(
       Map<String, dynamic>.from(payload['trustedPeerKeys'] as Map? ?? {}),
+    );
+
+    await StorageService.instance.importPinnedPeerKeys(
+      Map<String, dynamic>.from(payload['pinnedPeerKeys'] as Map? ?? {}),
     );
 
     await LocalDataService.instance.init(profile.userId);

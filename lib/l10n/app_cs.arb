@@ -240,7 +240,7 @@
   "selectedFileReadFailed": "Vybraný soubor se nepodařilo přečíst.",
   "forwardLocalFileUnavailable": "Přeposlání selhalo: místní soubor není dostupný.",
   "attachmentUploadFailed": "Přílohu se nepodařilo nahrát.",
-  "peerKeyChangedCall": "Šifrovací klíč uživatele {name} se změnil. Před hovorem ověřte otisk.",
+  "peerKeyChangedCall": "Šifrovací klíč uživatele {name} se změnil. Otevřete chat a zkontrolujte ho.",
   "peerNoEncryptionKey": "{name} zatím nemá šifrovací klíč.",
   "encryptionKey": "Šifrovací klíč",
   "trustKey": "Čísla se shodují",
@@ -250,7 +250,7 @@
   "encryptionKeyChanged": "Šifrovací klíč se změnil",
   "noEncryptionKey": "Žádný šifrovací klíč",
   "verifyEncryptionKey": "Ověřit šifrovací klíč",
-  "sendingBlockedKeyChanged": "Odesílání je zablokováno, dokud tento kontakt znovu neověříte.",
+  "sendingBlockedKeyChanged": "Zprávy a hovory jsou pozastaveny, dokud znovu neporovnáte bezpečnostní číslo.",
   "keyTrusted": "Tento klíč je na tomto zařízení důvěryhodný.",
   "keyChangedWarning": "Pozor: klíč se změnil. Porovnejte bezpečnostní číslo znovu.",
   "keyMissing": "Tento uživatel zatím nezveřejnil šifrovací klíč.",
@@ -318,5 +318,7 @@
   "inviteInvalid": "Kód pozvánky je nesprávný, už použitý nebo prošlý",
   "safetyNumber": "Bezpečnostní číslo",
   "yourFingerprint": "Váš klíč",
-  "contactFingerprint": "Klíč kontaktu"
+  "contactFingerprint": "Klíč kontaktu",
+  "acceptNewKey": "Přijmout nový klíč",
+  "pausedNewKey": "Klíč se změnil, obvykle po přeinstalaci aplikace. Zprávy a hovory jsou pozastaveny, dokud nový klíč nepřijmete."
 }

@@ -349,15 +349,6 @@ extension HestiaErrorLocalizations on AppLocalizations {
         de: 'Datei wurde auf dem Server nicht gefunden.',
         en: 'File was not found on the server.',
       );
-  String peerKeyChangedCall(String name) => _extra(
-        uk: 'Ключ шифрування $name змінився. Перевірте відбиток перед дзвінком.',
-        ru: 'Ключ шифрования $name изменился. Проверьте отпечаток перед звонком.',
-        pl: 'Klucz szyfrowania użytkownika $name zmienił się. Sprawdź odcisk przed połączeniem.',
-        es: 'La clave de cifrado de $name cambió. Verifica la huella antes de llamar.',
-        cs: 'Šifrovací klíč uživatele $name se změnil. Před hovorem ověřte otisk.',
-        de: 'Der Verschlüsselungsschlüssel von $name hat sich geändert. Prüfe den Fingerabdruck vor dem Anruf.',
-        en: '$name\'s encryption key changed. Verify the fingerprint before calling.',
-      );
   String peerNoEncryptionKey(String name) => _extra(
         uk: 'У $name ще немає ключа шифрування.',
         ru: 'У $name пока нет ключа шифрования.',
@@ -420,40 +411,6 @@ extension HestiaErrorLocalizations on AppLocalizations {
         cs: 'Příchozí hlasový hovor',
         de: 'Eingehender Sprachanruf',
         en: 'Incoming voice call',
-      );
-  String get peerKeyChangedTitle => _extra(
-        uk: 'Ключ шифрування співрозмовника змінився',
-        ru: 'Ключ шифрования собеседника изменился',
-        pl: 'Klucz szyfrowania rozmówcy się zmienił',
-        es: 'La clave de cifrado del contacto cambió',
-        cs: 'Šifrovací klíč kontaktu se změnil',
-        de: 'Der Schlüssel des Kontakts hat sich geändert',
-        en: "Contact's encryption key changed",
-      );
-  String get peerKeyChangedBody => _extra(
-        uk: 'Зазвичай це означає, що співрозмовник перевстановив застосунок. '
-            'Якщо сумніваєтеся, порівняйте відбитки ключів.',
-        ru: 'Обычно это значит, что собеседник переустановил приложение. '
-            'Если сомневаетесь, сравните отпечатки ключей.',
-        pl: 'Zwykle oznacza to, że rozmówca ponownie zainstalował aplikację. '
-            'W razie wątpliwości porównaj odciski kluczy.',
-        es: 'Normalmente significa que el contacto reinstaló la aplicación. '
-            'Si tienes dudas, compara las huellas de las claves.',
-        cs: 'Obvykle to znamená, že kontakt aplikaci přeinstaloval. '
-            'Pokud máte pochybnosti, porovnejte otisky klíčů.',
-        de: 'Meist hat der Kontakt die App neu installiert. '
-            'Im Zweifel vergleichen Sie die Schlüssel-Fingerabdrücke.',
-        en: 'Usually this means the contact reinstalled the app. '
-            'If in doubt, compare key fingerprints.',
-      );
-  String get gotIt => _extra(
-        uk: 'OK',
-        ru: 'Понятно',
-        pl: 'OK',
-        es: 'OK',
-        cs: 'OK',
-        de: 'OK',
-        en: 'OK',
       );
   /// Same text as [attachmentLimits], but with the limits currently in effect
   /// (the server can announce lower ones than the built-in defaults).
@@ -765,9 +722,11 @@ extension HestiaErrorLocalizations on AppLocalizations {
     if (message.startsWith('Allowed files: documents, images, audio')) {
       return currentAttachmentLimits;
     }
-    if (message.contains(' ${_englishKeyChangedSuffix()}')) {
-      final name = message.replaceFirst(' ${_englishKeyChangedSuffix()}', '');
-      return peerKeyChangedCall(name);
+    const keyChangedSuffix = ' encryption key changed.';
+    if (message.endsWith(keyChangedSuffix)) {
+      return peerKeyChangedCall(
+        message.substring(0, message.length - keyChangedSuffix.length),
+      );
     }
     if (message.endsWith(' has no encryption key yet.')) {
       final name = message.substring(
@@ -779,9 +738,6 @@ extension HestiaErrorLocalizations on AppLocalizations {
 
     return message;
   }
-
-  String _englishKeyChangedSuffix() =>
-      'encryption key changed. Verify the fingerprint before calling.';
 
   String _extra({
     required String uk,

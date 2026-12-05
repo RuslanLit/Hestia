@@ -464,7 +464,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String peerKeyChangedCall(String name) {
-    return 'Šifrovací klíč uživatele $name se změnil. Před hovorem ověřte otisk.';
+    return 'Šifrovací klíč uživatele $name se změnil. Otevřete chat a zkontrolujte ho.';
   }
 
   @override
@@ -501,7 +501,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get sendingBlockedKeyChanged =>
-      'Odesílání je zablokováno, dokud tento kontakt znovu neověříte.';
+      'Zprávy a hovory jsou pozastaveny, dokud znovu neporovnáte bezpečnostní číslo.';
 
   @override
   String get keyTrusted => 'Tento klíč je na tomto zařízení důvěryhodný.';
@@ -756,4 +756,11 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get contactFingerprint => 'Klíč kontaktu';
+
+  @override
+  String get acceptNewKey => 'Přijmout nový klíč';
+
+  @override
+  String get pausedNewKey =>
+      'Klíč se změnil, obvykle po přeinstalaci aplikace. Zprávy a hovory jsou pozastaveny, dokud nový klíč nepřijmete.';
 }

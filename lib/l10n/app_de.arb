@@ -240,7 +240,7 @@
   "selectedFileReadFailed": "Die ausgewählte Datei konnte nicht gelesen werden.",
   "forwardLocalFileUnavailable": "Weiterleiten fehlgeschlagen: Die lokale Datei ist nicht verfügbar.",
   "attachmentUploadFailed": "Anhang konnte nicht hochgeladen werden.",
-  "peerKeyChangedCall": "Der Verschlüsselungsschlüssel von {name} hat sich geändert. Prüfe den Fingerabdruck vor dem Anruf.",
+  "peerKeyChangedCall": "Der Verschlüsselungsschlüssel von {name} hat sich geändert. Öffnen Sie den Chat und prüfen Sie ihn.",
   "peerNoEncryptionKey": "{name} hat noch keinen Verschlüsselungsschlüssel.",
   "encryptionKey": "Verschlüsselungsschlüssel",
   "trustKey": "Nummern stimmen überein",
@@ -250,7 +250,7 @@
   "encryptionKeyChanged": "Verschlüsselungsschlüssel geändert",
   "noEncryptionKey": "Kein Verschlüsselungsschlüssel",
   "verifyEncryptionKey": "Verschlüsselungsschlüssel prüfen",
-  "sendingBlockedKeyChanged": "Senden ist blockiert, bis du diesen Kontakt erneut verifizierst.",
+  "sendingBlockedKeyChanged": "Nachrichten und Anrufe pausieren, bis Sie die Sicherheitsnummer erneut verglichen haben.",
   "keyTrusted": "Diesem Schlüssel wird auf diesem Gerät vertraut.",
   "keyChangedWarning": "Achtung: Der Schlüssel hat sich geändert. Vergleichen Sie die Sicherheitsnummer erneut.",
   "keyMissing": "Dieser Benutzer hat noch keinen Verschlüsselungsschlüssel veröffentlicht.",
@@ -318,5 +318,7 @@
   "inviteInvalid": "Der Einladungscode ist falsch, schon benutzt oder abgelaufen",
   "safetyNumber": "Sicherheitsnummer",
   "yourFingerprint": "Ihr Schlüssel",
-  "contactFingerprint": "Schlüssel des Kontakts"
+  "contactFingerprint": "Schlüssel des Kontakts",
+  "acceptNewKey": "Neuen Schlüssel akzeptieren",
+  "pausedNewKey": "Der Schlüssel hat sich geändert, meist nach einer Neuinstallation. Nachrichten und Anrufe pausieren, bis Sie den neuen Schlüssel akzeptieren."
 }

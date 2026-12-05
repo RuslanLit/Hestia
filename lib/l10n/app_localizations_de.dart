@@ -473,7 +473,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String peerKeyChangedCall(String name) {
-    return 'Der Verschlüsselungsschlüssel von $name hat sich geändert. Prüfe den Fingerabdruck vor dem Anruf.';
+    return 'Der Verschlüsselungsschlüssel von $name hat sich geändert. Öffnen Sie den Chat und prüfen Sie ihn.';
   }
 
   @override
@@ -510,7 +510,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sendingBlockedKeyChanged =>
-      'Senden ist blockiert, bis du diesen Kontakt erneut verifizierst.';
+      'Nachrichten und Anrufe pausieren, bis Sie die Sicherheitsnummer erneut verglichen haben.';
 
   @override
   String get keyTrusted => 'Diesem Schlüssel wird auf diesem Gerät vertraut.';
@@ -767,4 +767,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get contactFingerprint => 'Schlüssel des Kontakts';
+
+  @override
+  String get acceptNewKey => 'Neuen Schlüssel akzeptieren';
+
+  @override
+  String get pausedNewKey =>
+      'Der Schlüssel hat sich geändert, meist nach einer Neuinstallation. Nachrichten und Anrufe pausieren, bis Sie den neuen Schlüssel akzeptieren.';
 }

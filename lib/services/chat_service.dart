@@ -19,6 +19,7 @@ import 'call_log.dart';
 import 'call_service.dart';
 import 'crypto_service.dart';
 import 'diagnostic_service.dart';
+import 'key_trust.dart';
 import 'local_data_service.dart';
 import 'push_service.dart';
 import 'retention_service.dart';
@@ -832,9 +833,7 @@ class ChatService extends ChangeNotifier {
     final peerName = peerNameFor(peerUserId);
     final keyInfo = peerKeyInfo(peerUserId, peerName);
     if (keyInfo.state == PeerKeyTrustState.changed) {
-      throw Exception(
-        '$peerName encryption key changed. Verify the fingerprint before calling.',
-      );
+      throw Exception('$peerName encryption key changed.');
     }
   }
 
@@ -1270,25 +1269,12 @@ class ChatService extends ChangeNotifier {
 
     final trustedKey =
         StorageService.instance.loadTrustedPeerPublicKey(peerUserId);
-    var pinnedKey = StorageService.instance.loadPinnedPeerPublicKey(peerUserId);
-    if (pinnedKey == null) {
-      // Trust on first use: remember the first key we see for this contact,
-      // so a later key swap is noticed even if the user never compared
-      // fingerprints.
-      pinnedKey = publicKey;
-      unawaited(StorageService.instance.savePinnedPeerPublicKey(
-        peerUserId: peerUserId,
-        publicKey: publicKey,
-      ));
-    }
-    // Verified contacts: a different key blocks sending (as before).
-    // Unverified contacts: a different key only shows a notice, like most
-    // messengers do when a contact reinstalls the app.
-    final state = trustedKey == null
-        ? PeerKeyTrustState.untrusted
-        : trustedKey == publicKey
-            ? PeerKeyTrustState.verified
-            : PeerKeyTrustState.changed;
+    final pinnedKey = _pinFirstKey(peerUserId, publicKey);
+    final state = peerKeyState(
+      current: publicKey,
+      pinned: pinnedKey,
+      verified: trustedKey,
+    );
 
     return PeerKeyInfo(
       userId: peerUserId,
@@ -1296,22 +1282,60 @@ class ChatService extends ChangeNotifier {
       publicKey: publicKey,
       fingerprint: CryptoService.instance.fingerprintForPublicKey(publicKey),
       state: state,
-      unverifiedKeyChanged: trustedKey == null && pinnedKey != publicKey,
+      wasVerified: trustedKey != null,
     );
   }
 
-  /// Hides the "key changed" notice of an unverified contact by remembering
-  /// the current key as the known one.
-  Future<void> acknowledgePeerKeyChange(String peerUserId) async {
-    final publicKey = _publicKeyForPeer(peerUserId);
-    if (publicKey == null || publicKey.isEmpty) {
-      return;
+  /// Trust on first use: remembers the first key seen for a contact. Returns
+  /// the remembered one.
+  String _pinFirstKey(String peerUserId, String publicKey) {
+    final pinned = StorageService.instance.loadPinnedPeerPublicKey(peerUserId);
+    if (pinned != null) {
+      return pinned;
+    }
+    unawaited(StorageService.instance.savePinnedPeerPublicKey(
+      peerUserId: peerUserId,
+      publicKey: publicKey,
+    ));
+    return publicKey;
+  }
+
+  /// Pins keys as soon as the server reports them, not only when a chat opens.
+  void _pinKnownKeys() {
+    for (final user in _users) {
+      final publicKey = user.publicKey;
+      if (publicKey != null && publicKey.isNotEmpty) {
+        _pinFirstKey(user.userId, publicKey);
+      }
+    }
+  }
+
+  /// The user accepts the new key of an unverified contact. A verified contact
+  /// has to be verified again ([trustPeerKey]).
+  Future<void> acceptPeerKey(
+    String peerUserId,
+    String peerNickname, {
+    required String? shownPublicKey,
+  }) async {
+    final info = peerKeyInfo(peerUserId, peerNickname);
+    final publicKey = info.publicKey;
+    if (publicKey == null || publicKey != shownPublicKey || info.wasVerified) {
+      throw Exception('$peerNickname encryption key changed.');
     }
     await StorageService.instance.savePinnedPeerPublicKey(
       peerUserId: peerUserId,
       publicKey: publicKey,
     );
+    _onPeerKeyAccepted();
+  }
+
+  void _onPeerKeyAccepted() {
     notifyListeners();
+    // Messages rejected while the key looked wrong are still waiting in the
+    // server queue (they were not acknowledged); fetch them again.
+    if (_isConnected) {
+      unawaited(requestUsers());
+    }
   }
 
   /// [shownPublicKey] is the key whose safety number the user compared. If the
@@ -1327,9 +1351,7 @@ class ChatService extends ChangeNotifier {
       throw Exception('$peerNickname has no encryption key yet.');
     }
     if (publicKey != shownPublicKey) {
-      throw Exception(
-        '$peerNickname encryption key changed. Verify the fingerprint before sending.',
-      );
+      throw Exception('$peerNickname encryption key changed.');
     }
 
     await StorageService.instance.saveTrustedPeerPublicKey(
@@ -1340,19 +1362,14 @@ class ChatService extends ChangeNotifier {
       peerUserId: peerUserId,
       publicKey: publicKey,
     );
-    notifyListeners();
-    // Messages rejected while the key looked wrong are still waiting in the
-    // server queue (they were not acknowledged); fetch them again.
-    if (_isConnected) {
-      unawaited(requestUsers());
-    }
+    _onPeerKeyAccepted();
   }
 
-  /// The key a message from [peerUserId] must be encrypted with: the one the
-  /// user verified by fingerprint, otherwise the one the server reports for
-  /// this contact (a change of that key is shown in the chat).
+  /// The key a message or call from [peerUserId] must come with: the verified
+  /// or pinned one. Only for a contact never seen before, the server's.
   String? _expectedSenderKey(String peerUserId) {
     return StorageService.instance.loadTrustedPeerPublicKey(peerUserId) ??
+        StorageService.instance.loadPinnedPeerPublicKey(peerUserId) ??
         _publicKeyForPeer(peerUserId);
   }
 
@@ -1489,12 +1506,17 @@ class ChatService extends ChangeNotifier {
         final advertisedKey = senderPublicKey == null || senderPublicKey.isEmpty
             ? keyInfo.publicKey
             : senderPublicKey;
+        final expectedKey = _expectedSenderKey(fromUserId);
+        final otherKey = expectedKey != null && advertisedKey != expectedKey;
         if (_isBlocked(fromUserId) ||
             (_privacySettings.allowCallsFrom == PrivacyAllowFrom.contacts &&
                 !_isActiveContact(fromUserId)) ||
             keyInfo.state == PeerKeyTrustState.changed ||
-            (keyInfo.state == PeerKeyTrustState.verified &&
-                advertisedKey != keyInfo.publicKey)) {
+            otherKey) {
+          if (otherKey && _isConnected) {
+            // Fetch the new key so that the chat shows the warning.
+            unawaited(requestUsers());
+          }
           DiagnosticService.instance.log(
             'call rejected locally reason=privacy_or_key from=${_shortId(fromUserId)}',
           );
@@ -1542,6 +1564,7 @@ class ChatService extends ChangeNotifier {
         _users
           ..clear()
           ..addAll(users);
+        _pinKnownKeys();
         notifyListeners();
         break;
       case 'contacts':
@@ -1561,6 +1584,7 @@ class ChatService extends ChangeNotifier {
         _users
           ..clear()
           ..addAll(contactJson.map(_userFromContactJson));
+        _pinKnownKeys();
         await RetentionService.instance.updateState(
           hasContacts: _contacts.any(
             (contact) => contact.status == ContactStatus.active,
@@ -1680,6 +1704,7 @@ class ChatService extends ChangeNotifier {
         } else {
           _users[index] = user;
         }
+        _pinKnownKeys();
         notifyListeners();
         break;
       case 'new_message':
@@ -2405,9 +2430,7 @@ class ChatService extends ChangeNotifier {
           'Cannot encrypt for $peerNickname: no encryption key yet.');
     }
     if (info.state == PeerKeyTrustState.changed) {
-      throw Exception(
-        '$peerNickname encryption key changed. Verify the fingerprint before sending.',
-      );
+      throw Exception('$peerNickname encryption key changed.');
     }
     return publicKey;
   }

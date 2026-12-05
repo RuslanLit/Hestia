@@ -240,7 +240,7 @@
   "selectedFileReadFailed": "No se pudo leer el archivo seleccionado.",
   "forwardLocalFileUnavailable": "No se pudo reenviar: el archivo local no está disponible.",
   "attachmentUploadFailed": "No se pudo subir el adjunto.",
-  "peerKeyChangedCall": "La clave de cifrado de {name} cambió. Verifica la huella antes de llamar.",
+  "peerKeyChangedCall": "La clave de cifrado de {name} cambió. Abre el chat y compruébala.",
   "peerNoEncryptionKey": "{name} aún no tiene clave de cifrado.",
   "encryptionKey": "Clave de cifrado",
   "trustKey": "Los números coinciden",
@@ -250,7 +250,7 @@
   "encryptionKeyChanged": "La clave de cifrado cambió",
   "noEncryptionKey": "Sin clave de cifrado",
   "verifyEncryptionKey": "Verificar clave de cifrado",
-  "sendingBlockedKeyChanged": "El envío está bloqueado hasta que vuelvas a verificar este contacto.",
+  "sendingBlockedKeyChanged": "Los mensajes y llamadas están en pausa hasta que vuelvas a comparar el número de seguridad.",
   "keyTrusted": "Esta clave es de confianza en este dispositivo.",
   "keyChangedWarning": "Atención: la clave ha cambiado. Compara de nuevo el número de seguridad.",
   "keyMissing": "Este usuario aún no ha publicado una clave de cifrado.",
@@ -318,5 +318,7 @@
   "inviteInvalid": "El código de invitación es incorrecto, ya se usó o ha caducado",
   "safetyNumber": "Número de seguridad",
   "yourFingerprint": "Tu clave",
-  "contactFingerprint": "Clave del contacto"
+  "contactFingerprint": "Clave del contacto",
+  "acceptNewKey": "Aceptar nueva clave",
+  "pausedNewKey": "La clave cambió, normalmente porque se reinstaló la aplicación. Los mensajes y llamadas están en pausa hasta que aceptes la nueva clave."
 }

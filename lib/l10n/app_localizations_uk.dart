@@ -466,7 +466,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String peerKeyChangedCall(String name) {
-    return 'Ключ шифрування $name змінився. Перевірте відбиток перед дзвінком.';
+    return 'Ключ шифрування $name змінився. Відкрийте чат і перевірте його.';
   }
 
   @override
@@ -503,7 +503,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get sendingBlockedKeyChanged =>
-      'Надсилання заблоковано, доки ви знову не перевірите цей контакт.';
+      'Повідомлення й дзвінки на паузі, доки ви знову не порівняєте номер безпеки.';
 
   @override
   String get keyTrusted => 'Цей ключ довірений на цьому пристрої.';
@@ -758,4 +758,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get contactFingerprint => 'Ключ співрозмовника';
+
+  @override
+  String get acceptNewKey => 'Прийняти новий ключ';
+
+  @override
+  String get pausedNewKey =>
+      'Ключ змінився — зазвичай через перевстановлення застосунку. Повідомлення й дзвінки на паузі, доки ви не приймете новий ключ.';
 }

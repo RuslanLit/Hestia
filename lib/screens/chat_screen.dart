@@ -234,6 +234,11 @@ class _ChatScreenState extends State<ChatScreen> {
           widget.peerNickname,
           shownPublicKey: initialInfo.publicKey,
         ),
+        onAccept: () => _chat.acceptPeerKey(
+          widget.peerUserId,
+          widget.peerNickname,
+          shownPublicKey: initialInfo.publicKey,
+        ),
         onRemoveTrust: () => _chat.removePeerKeyTrust(widget.peerUserId),
       ),
     );
@@ -485,7 +490,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   ),
                   subtitle: Text(
-                    l10n.sendingBlockedKeyChanged,
+                    keyInfo.wasVerified
+                        ? l10n.sendingBlockedKeyChanged
+                        : l10n.pausedNewKey,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onErrorContainer,
                     ),
@@ -493,35 +500,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   trailing: TextButton(
                     onPressed: _showKeyInfo,
                     child: Text(l10n.verify),
-                  ),
-                ),
-              ),
-            if (keyInfo.unverifiedKeyChanged)
-              Material(
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                child: ListTile(
-                  onTap: _showKeyInfo,
-                  leading: Icon(
-                    Icons.info_outline,
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
-                  title: Text(
-                    l10n.peerKeyChangedTitle,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSecondaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  subtitle: Text(
-                    l10n.peerKeyChangedBody,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSecondaryContainer,
-                    ),
-                  ),
-                  trailing: TextButton(
-                    onPressed: () =>
-                        _chat.acknowledgePeerKeyChange(widget.peerUserId),
-                    child: Text(l10n.gotIt),
                   ),
                 ),
               ),
@@ -814,12 +792,14 @@ class _KeyFingerprintDialog extends StatefulWidget {
   final PeerKeyInfo initialInfo;
   final String? ownPublicKey;
   final Future<void> Function() onTrust;
+  final Future<void> Function() onAccept;
   final Future<void> Function() onRemoveTrust;
 
   const _KeyFingerprintDialog({
     required this.initialInfo,
     required this.ownPublicKey,
     required this.onTrust,
+    required this.onAccept,
     required this.onRemoveTrust,
   });
 
@@ -839,6 +819,32 @@ class _KeyFingerprintDialogState extends State<_KeyFingerprintDialog> {
 
     try {
       await widget.onTrust();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = context.localizedError(error);
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _accept() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    try {
+      await widget.onAccept();
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -950,6 +956,11 @@ class _KeyFingerprintDialogState extends State<_KeyFingerprintDialog> {
             icon: const Icon(Icons.remove_circle_outline),
             label: Text(context.l10n.removeTrust),
           ),
+        if (info.state == PeerKeyTrustState.changed && !info.wasVerified)
+          TextButton(
+            onPressed: _busy ? null : _accept,
+            child: Text(context.l10n.acceptNewKey),
+          ),
         FilledButton.icon(
           onPressed: canTrust ? _trust : null,
           icon: _busy
@@ -991,7 +1002,9 @@ class _KeyFingerprintDialogState extends State<_KeyFingerprintDialog> {
       case PeerKeyTrustState.verified:
         return context.l10n.keyTrusted;
       case PeerKeyTrustState.changed:
-        return context.l10n.keyChangedWarning;
+        return widget.initialInfo.wasVerified
+            ? context.l10n.keyChangedWarning
+            : context.l10n.pausedNewKey;
       case PeerKeyTrustState.missing:
         return context.l10n.keyMissing;
       case PeerKeyTrustState.untrusted:

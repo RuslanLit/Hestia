@@ -230,7 +230,7 @@
   "selectedFileReadFailed": "Could not read the selected file.",
   "forwardLocalFileUnavailable": "Forward failed: the local file is unavailable.",
   "attachmentUploadFailed": "Attachment upload failed.",
-  "peerKeyChangedCall": "{name}'s encryption key changed. Verify the fingerprint before calling.",
+  "peerKeyChangedCall": "{name}'s encryption key changed. Open the chat and check it.",
   "@peerKeyChangedCall": {
     "placeholders": {
       "name": {
@@ -255,7 +255,7 @@
   "encryptionKeyChanged": "Encryption key changed",
   "noEncryptionKey": "No encryption key",
   "verifyEncryptionKey": "Verify encryption key",
-  "sendingBlockedKeyChanged": "Sending is blocked until you verify this contact again.",
+  "sendingBlockedKeyChanged": "Messages and calls are paused until you compare the safety number again.",
   "keyTrusted": "This key is trusted on this device.",
   "keyChangedWarning": "Warning: this key changed. Compare the safety number again.",
   "keyMissing": "This user has not published an encryption key yet.",
@@ -353,5 +353,7 @@
   "inviteInvalid": "The invite code is wrong, already used or expired",
   "safetyNumber": "Safety number",
   "yourFingerprint": "Your key",
-  "contactFingerprint": "Contact's key"
+  "contactFingerprint": "Contact's key",
+  "acceptNewKey": "Accept new key",
+  "pausedNewKey": "The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key."
 }

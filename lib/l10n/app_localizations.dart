@@ -945,7 +945,7 @@ abstract class AppLocalizations {
   /// No description provided for @peerKeyChangedCall.
   ///
   /// In en, this message translates to:
-  /// **'{name}\'s encryption key changed. Verify the fingerprint before calling.'**
+  /// **'{name}\'s encryption key changed. Open the chat and check it.'**
   String peerKeyChangedCall(String name);
 
   /// No description provided for @peerNoEncryptionKey.
@@ -1011,7 +1011,7 @@ abstract class AppLocalizations {
   /// No description provided for @sendingBlockedKeyChanged.
   ///
   /// In en, this message translates to:
-  /// **'Sending is blocked until you verify this contact again.'**
+  /// **'Messages and calls are paused until you compare the safety number again.'**
   String get sendingBlockedKeyChanged;
 
   /// No description provided for @keyTrusted.
@@ -1475,6 +1475,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Contact\'s key'**
   String get contactFingerprint;
+
+  /// No description provided for @acceptNewKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept new key'**
+  String get acceptNewKey;
+
+  /// No description provided for @pausedNewKey.
+  ///
+  /// In en, this message translates to:
+  /// **'The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key.'**
+  String get pausedNewKey;
 }
 
 class _AppLocalizationsDelegate

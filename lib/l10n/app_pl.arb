@@ -238,7 +238,7 @@
   "selectedFileReadFailed": "Nie udało się odczytać wybranego pliku.",
   "forwardLocalFileUnavailable": "Nie udało się przekazać: lokalny plik jest niedostępny.",
   "attachmentUploadFailed": "Nie udało się przesłać załącznika.",
-  "peerKeyChangedCall": "Klucz szyfrowania użytkownika {name} zmienił się. Sprawdź odcisk przed połączeniem.",
+  "peerKeyChangedCall": "Klucz szyfrowania użytkownika {name} się zmienił. Otwórz czat i sprawdź go.",
   "peerNoEncryptionKey": "{name} nie ma jeszcze klucza szyfrowania.",
   "encryptionKey": "Klucz szyfrowania",
   "trustKey": "Numery się zgadzają",
@@ -248,7 +248,7 @@
   "encryptionKeyChanged": "Klucz szyfrowania się zmienił",
   "noEncryptionKey": "Brak klucza szyfrowania",
   "verifyEncryptionKey": "Zweryfikuj klucz szyfrowania",
-  "sendingBlockedKeyChanged": "Wysyłanie jest zablokowane, dopóki ponownie nie zweryfikujesz tego kontaktu.",
+  "sendingBlockedKeyChanged": "Wiadomości i połączenia są wstrzymane, dopóki ponownie nie porównasz numeru bezpieczeństwa.",
   "keyTrusted": "Ten klucz jest zaufany na tym urządzeniu.",
   "keyChangedWarning": "Uwaga: klucz się zmienił. Porównaj numer bezpieczeństwa ponownie.",
   "keyMissing": "Ten użytkownik nie opublikował jeszcze klucza szyfrowania.",
@@ -316,5 +316,7 @@
   "inviteInvalid": "Kod zaproszenia jest błędny, wykorzystany lub wygasł",
   "safetyNumber": "Numer bezpieczeństwa",
   "yourFingerprint": "Twój klucz",
-  "contactFingerprint": "Klucz rozmówcy"
+  "contactFingerprint": "Klucz rozmówcy",
+  "acceptNewKey": "Zaakceptuj nowy klucz",
+  "pausedNewKey": "Klucz się zmienił, zwykle po ponownej instalacji aplikacji. Wiadomości i połączenia są wstrzymane, dopóki nie zaakceptujesz nowego klucza."
 }
