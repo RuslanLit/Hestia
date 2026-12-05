@@ -701,6 +701,8 @@ extension HestiaErrorLocalizations on AppLocalizations {
     if (message == 'Password must be at least 6 characters') {
       return passwordTooShort;
     }
+    if (message == 'Registration is invite-only.') return inviteRequired;
+    if (message == 'Invite code is invalid or expired.') return inviteInvalid;
     if (message == 'User is unavailable' || message == 'User is unavailable.') {
       return userUnavailable;
     }

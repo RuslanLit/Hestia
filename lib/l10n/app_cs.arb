@@ -311,5 +311,9 @@
   "onboardingCustomServer": "Vlastní server",
   "onboardingCustomServerBody": "Pro self-hosted nebo soukromé nasazení.",
   "onboardingGetStartedTitle": "Můžete začít",
-  "onboardingGetStartedBody": "Vytvořte nový účet nebo se přihlaste ke stávajícímu."
+  "onboardingGetStartedBody": "Vytvořte nový účet nebo se přihlaste ke stávajícímu.",
+  "inviteCode": "Kód pozvánky",
+  "inviteCodeHint": "Od toho, kdo vás pozval",
+  "inviteRequired": "K registraci je potřeba kód pozvánky",
+  "inviteInvalid": "Kód pozvánky je nesprávný, už použitý nebo prošlý"
 }

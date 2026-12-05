@@ -1433,6 +1433,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a new account or login with an existing one.'**
   String get onboardingGetStartedBody;
+
+  /// No description provided for @inviteCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code'**
+  String get inviteCode;
+
+  /// No description provided for @inviteCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From the person who invited you'**
+  String get inviteCodeHint;
+
+  /// No description provided for @inviteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'An invite code is required to register'**
+  String get inviteRequired;
+
+  /// No description provided for @inviteInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The invite code is wrong, already used or expired'**
+  String get inviteInvalid;
 }
 
 class _AppLocalizationsDelegate

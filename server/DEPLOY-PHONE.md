@@ -47,7 +47,7 @@ charger and check the battery for swelling every few weeks.
 From the repository on the PC (`phone` = SSH host):
 
     ssh phone 'mkdir -p ~/hestia/{app,public,data,secrets,acme}; chmod 700 ~/hestia/{data,secrets}'
-    rsync -a --relative server.js storage package.json package-lock.json phone:hestia/app/
+    rsync -a --relative server.js storage scripts/invite.js package.json package-lock.json phone:hestia/app/
     rsync -a --exclude='*.apk' --exclude='*.ps1' Landing_Hestia/ phone:hestia/public/
     rsync -a --chmod=F600 /path/to/fcm.json phone:hestia/secrets/fcm.json
 
@@ -71,22 +71,26 @@ recipient, 5 GiB for the server. Registration is invite-only.
 ### Invite codes
 
     rsync --chmod=F700 server/phone/invite.sh phone:hestia/invite.sh
-    ssh phone '~/hestia/invite.sh new'        # create and print a code
-    ssh phone '~/hestia/invite.sh list'
-    ssh phone '~/hestia/invite.sh del CODE'
+    ssh phone '~/hestia/invite.sh new'        # prints XXXX-XXXX and its expiry
+    ssh phone '~/hestia/invite.sh list'       # unused, not expired
+    ssh phone '~/hestia/invite.sh del XXXX-XXXX'
 
-A code is not single-use and does not expire: anyone who has it can register
-until it is deleted. `new` and `del` restart the server (a few seconds).
-
-**TODO: the Android app has no invite code field yet**, so nobody can register
-from the app while `INVITE_ONLY=true`.
+A code creates one account and is valid for 3 days. Codes live in the server
+database; nothing is restarted. Deleting a code does not touch accounts. The
+user types it in the app on the registration screen (case, spaces and dashes do
+not matter).
 
 ## 4. nginx
+
+`server/phone/nginx.conf` expects the certificate of step 7. On a new
+installation first use only its port 8080 server without the redirect, get the
+certificate, then install the whole file.
 
     rsync server/phone/nginx.conf phone:/data/data/com.termux/files/usr/etc/nginx/nginx.conf
     ssh phone 'export SVDIR=$PREFIX/var/service; nginx -t && sv-enable nginx'
 
-nginx listens on 8080 (8443 after step 6); Node only on 127.0.0.1:3000.
+nginx listens on 8080 (redirect and certificate validation) and 8443 (HTTPS);
+Node only on 127.0.0.1:3000.
 `/admin` is not published.
 
 ## 5. Autostart
@@ -95,9 +99,9 @@ Copy `server/phone/termux-boot-start-services` to
 `~/.termux/boot/start-services` (mode 700). Keep no other files in that folder:
 Termux:Boot runs all of them. TODO: verify with a reboot.
 
-## 6. Router and DNS (TODO: router)
+## 6. Router and DNS
 
-* DHCP reservation for the phone's Wi-Fi MAC.
+* DHCP reservation for the phone's Wi-Fi MAC (192.168.1.113). UPnP and DMZ off.
 * Forward TCP 80 -> phone:8080 and TCP 443 -> phone:8443. Never forward 8022.
 * DNS: A records `hestiachat.site` and `www` -> 193.32.69.230 (done).
 * The public IP 193.32.69.230 is fixed by the provider contract for at least a
@@ -105,14 +109,40 @@ Termux:Boot runs all of them. TODO: verify with a reboot.
   address when the contract is renewed or changed, although the router shows
   the connection type as "Dynamic IP".
 
+## 7. HTTPS (Let's Encrypt, acme.sh, HTTP-01)
+
+Needs ports 80 and 443 forwarded. On the phone:
+
+    git clone --depth 1 https://github.com/acmesh-official/acme.sh ~/hestia/acme.sh-src
+    cd ~/hestia/acme.sh-src && bash ./acme.sh --install --nocron --noprofile --home ~/.acme.sh
+    A="bash $HOME/.acme.sh/acme.sh"
+    # try with --server letsencrypt_test first, then repeat with --force
+    $A --issue --server letsencrypt -d hestiachat.site -d www.hestiachat.site \
+       -w ~/hestia/acme --keylength ec-256
+    mkdir -p ~/hestia/tls && chmod 700 ~/hestia/tls
+    $A --install-cert -d hestiachat.site --ecc --key-file ~/hestia/tls/key.pem \
+       --fullchain-file ~/hestia/tls/fullchain.pem --reloadcmd "nginx -s reload"
+
+Renewal (daily check by cronie):
+
+    echo "17 4 * * * bash $HOME/.acme.sh/acme.sh --cron --home $HOME/.acme.sh >> $HOME/hestia/acme-cron.log 2>&1" | crontab -
+    SVDIR=$PREFIX/var/service sv-enable crond
+
+(`crontab -` replaces the whole crontab.) Check the expiry from the PC:
+
+    echo | openssl s_client -connect hestiachat.site:443 -servername hestiachat.site 2>/dev/null | openssl x509 -noout -enddate
+
+**Home network:** the router does not loop the public address back, so inside
+the home Wi-Fi `https://hestiachat.site` does not open.
+
 ## Update the backend
 
-    rsync -a --relative server.js storage package.json package-lock.json phone:hestia/app/
+    rsync -a --relative server.js storage scripts/invite.js package.json package-lock.json phone:hestia/app/
     ssh phone 'sv restart $PREFIX/var/service/hestia'
 
 Run `npm ci` and the module build again if `package-lock.json` changed.
 
 ## TODO
 
-HTTPS (acme.sh, renewal), backups and restore, final check from mobile
+Backups and restore, final check from mobile
 internet, APK build and download links.

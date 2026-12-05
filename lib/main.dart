@@ -310,11 +310,15 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _register(String nickname, String password) async {
+  Future<void> _register(
+    String nickname,
+    String password,
+    String inviteCode,
+  ) async {
     setState(() {
       _error = null;
     });
-    await _chat.register(nickname, password);
+    await _chat.register(nickname, password, inviteCode: inviteCode);
     if (mounted) {
       setState(() {});
     }

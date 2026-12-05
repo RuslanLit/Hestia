@@ -309,7 +309,11 @@ class ChatService extends ChangeNotifier {
     return profile!;
   }
 
-  Future<UserProfile> register(String nickname, String password) async {
+  Future<UserProfile> register(
+    String nickname,
+    String password, {
+    String inviteCode = '',
+  }) async {
     final trimmed = nickname.trim();
     if (trimmed.length < 2) {
       throw Exception('Nickname must be at least 2 characters');
@@ -329,6 +333,7 @@ class ChatService extends ChangeNotifier {
           'type': 'register',
           'nickname': trimmed,
           'password': password,
+          if (inviteCode.trim().isNotEmpty) 'inviteCode': inviteCode.trim(),
           'publicKey': publicKey,
           ...device,
         });

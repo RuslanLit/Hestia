@@ -346,5 +346,9 @@
   "onboardingCustomServer": "Custom server",
   "onboardingCustomServerBody": "For self-hosted or private deployments.",
   "onboardingGetStartedTitle": "Ready when you are",
-  "onboardingGetStartedBody": "Create a new account or login with an existing one."
+  "onboardingGetStartedBody": "Create a new account or login with an existing one.",
+  "inviteCode": "Invite code",
+  "inviteCodeHint": "From the person who invited you",
+  "inviteRequired": "An invite code is required to register",
+  "inviteInvalid": "The invite code is wrong, already used or expired"
 }

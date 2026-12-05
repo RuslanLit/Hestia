@@ -344,7 +344,7 @@ ATTACHMENT_AUDIO_MAX_BYTES=52428800 (50 MB)
 ```bash
 # Enable invite-only mode:
 INVITE_ONLY=true
-INVITE_CODES=code1,code2,code3
+# one-time codes: node scripts/invite.js new | list | del CODE
 
 # Disable user discovery:
 # (Users must know exact username to find)

@@ -734,4 +734,17 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get onboardingGetStartedBody =>
       'Vytvořte nový účet nebo se přihlaste ke stávajícímu.';
+
+  @override
+  String get inviteCode => 'Kód pozvánky';
+
+  @override
+  String get inviteCodeHint => 'Od toho, kdo vás pozval';
+
+  @override
+  String get inviteRequired => 'K registraci je potřeba kód pozvánky';
+
+  @override
+  String get inviteInvalid =>
+      'Kód pozvánky je nesprávný, už použitý nebo prošlý';
 }

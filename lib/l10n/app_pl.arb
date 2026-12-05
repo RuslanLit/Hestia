@@ -309,5 +309,9 @@
   "onboardingCustomServer": "Własny serwer",
   "onboardingCustomServerBody": "Dla wdrożeń self-hosted lub prywatnych.",
   "onboardingGetStartedTitle": "Gotowe do startu",
-  "onboardingGetStartedBody": "Utwórz nowe konto albo zaloguj się na istniejące."
+  "onboardingGetStartedBody": "Utwórz nowe konto albo zaloguj się na istniejące.",
+  "inviteCode": "Kod zaproszenia",
+  "inviteCodeHint": "Od osoby, która Cię zaprosiła",
+  "inviteRequired": "Do rejestracji potrzebny jest kod zaproszenia",
+  "inviteInvalid": "Kod zaproszenia jest błędny, wykorzystany lub wygasł"
 }

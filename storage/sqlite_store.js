@@ -140,6 +140,15 @@ class SQLiteStore {
         expiresAt INTEGER
       );
 
+      -- one-time registration codes; not part of the in-memory snapshot
+      CREATE TABLE IF NOT EXISTS invites (
+        code TEXT PRIMARY KEY,
+        createdAt INTEGER NOT NULL,
+        expiresAt INTEGER NOT NULL,
+        usedAt INTEGER,
+        usedBy TEXT
+      );
+
       CREATE TABLE IF NOT EXISTS retention_events (
         id TEXT PRIMARY KEY,
         userId TEXT,
@@ -684,6 +693,52 @@ class SQLiteStore {
     return before - data.queuedMessages.length;
   }
 }
+
+const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+// no 0/O and 1/I, the code is typed by hand
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const INVITE_LENGTH = 8;
+
+// Accepts what people type: lower case, spaces and dashes.
+function normalizeInviteCode(value) {
+  return String(value || '').toUpperCase().replace(/[\s-]/g, '');
+}
+
+SQLiteStore.prototype.createInvite = function createInvite(now = Date.now()) {
+  const code = Array.from(
+    { length: INVITE_LENGTH },
+    () => INVITE_ALPHABET[crypto.randomInt(INVITE_ALPHABET.length)],
+  ).join('');
+  const expiresAt = now + INVITE_TTL_MS;
+  this.db.prepare('INSERT INTO invites (code, createdAt, expiresAt) VALUES (?, ?, ?)')
+    .run(code, now, expiresAt);
+  return { code, expiresAt };
+};
+
+// Unused and not expired.
+SQLiteStore.prototype.listInvites = function listInvites(now = Date.now()) {
+  return this.db.prepare(
+    'SELECT code, expiresAt FROM invites WHERE usedAt IS NULL AND expiresAt > ? ORDER BY createdAt',
+  ).all(now);
+};
+
+SQLiteStore.prototype.deleteInvite = function deleteInvite(code) {
+  return this.db.prepare('DELETE FROM invites WHERE code = ? AND usedAt IS NULL')
+    .run(normalizeInviteCode(code)).changes === 1;
+};
+
+SQLiteStore.prototype.isInviteValid = function isInviteValid(code, now = Date.now()) {
+  return Boolean(this.db.prepare(
+    'SELECT 1 FROM invites WHERE code = ? AND usedAt IS NULL AND expiresAt > ?',
+  ).get(normalizeInviteCode(code), now));
+};
+
+// Marks the code as used. False if it was not valid.
+SQLiteStore.prototype.useInvite = function useInvite(code, userId, now = Date.now()) {
+  return this.db.prepare(
+    'UPDATE invites SET usedAt = ?, usedBy = ? WHERE code = ? AND usedAt IS NULL AND expiresAt > ?',
+  ).run(now, userId, normalizeInviteCode(code), now).changes === 1;
+};
 
 function createSQLiteStore(filePath) {
   return new SQLiteStore(filePath);

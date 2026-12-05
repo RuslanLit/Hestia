@@ -742,4 +742,17 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get onboardingGetStartedBody =>
       'Utwórz nowe konto albo zaloguj się na istniejące.';
+
+  @override
+  String get inviteCode => 'Kod zaproszenia';
+
+  @override
+  String get inviteCodeHint => 'Od osoby, która Cię zaprosiła';
+
+  @override
+  String get inviteRequired => 'Do rejestracji potrzebny jest kod zaproszenia';
+
+  @override
+  String get inviteInvalid =>
+      'Kod zaproszenia jest błędny, wykorzystany lub wygasł';
 }

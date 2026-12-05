@@ -11,7 +11,8 @@ const http = require('http');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
+const Database = require('better-sqlite3');
 const WebSocket = require('ws');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -283,6 +284,45 @@ test('malformed messages and requests do not stop the server', async () => {
     await sleep(300);
     assert.ok(!server.exited, server.log);
     (await open(server)).ws.close();
+  } finally { server.child.kill(); }
+});
+
+const inviteCli = (server, ...args) => execFileSync(
+  process.execPath, [path.join(ROOT, 'scripts', 'invite.js'), ...args],
+  { env: { PATH: process.env.PATH, DB_FILE: path.join(server.tmp, 'test.sqlite') }, encoding: 'utf8' },
+);
+
+async function tryRegister(server, forwardedFor, inviteCode, nickname) {
+  const client = await open(server, forwardedFor);
+  client.ws.send(JSON.stringify({
+    type: 'register', nickname, password: 'secret-password', inviteCode,
+    publicKey: Buffer.concat([Buffer.from([4]), crypto.randomBytes(64)]).toString('base64'),
+    deviceId: crypto.randomUUID(), deviceName: 'test', platform: 'android',
+  }));
+  const reply = await waitFor(client, (m) => m.type === 'auth_ok' || m.type === 'error', 'register reply');
+  return reply.type === 'auth_ok' ? 'ok' : reply.message;
+}
+
+test('invite codes: one account each, deletable, expiring, no restart', async () => {
+  const server = await startServer({ INVITE_ONLY: 'true' });
+  try {
+    const invalid = 'Invite code is invalid or expired.';
+    const newCode = () => inviteCli(server, 'new').split(' ')[0];
+    assert.strictEqual(await tryRegister(server, '203.0.113.51', '', 'nocode'), 'Registration is invite-only.');
+    assert.strictEqual(await tryRegister(server, '203.0.113.51', 'AAAA-AAAA', 'badcode'), invalid);
+    const code = newCode();
+    assert.match(await tryRegister(server, '203.0.113.52', code, 'x'), /Nickname/);
+    assert.strictEqual(await tryRegister(server, '203.0.113.52', code.toLowerCase().replace('-', ' '), 'first'), 'ok');
+    assert.strictEqual(await tryRegister(server, '203.0.113.52', code, 'second'), invalid);
+    const deleted = newCode();
+    inviteCli(server, 'del', deleted);
+    assert.strictEqual(await tryRegister(server, '203.0.113.53', deleted, 'third'), invalid);
+    const expired = newCode();
+    const db = new Database(path.join(server.tmp, 'test.sqlite'));
+    db.prepare('UPDATE invites SET expiresAt = ? WHERE usedAt IS NULL').run(Date.now() - 1);
+    db.close();
+    assert.strictEqual(await tryRegister(server, '203.0.113.53', expired, 'fourth'), invalid);
+    assert.strictEqual(inviteCli(server, 'list'), '');
   } finally { server.child.kill(); }
 });
 

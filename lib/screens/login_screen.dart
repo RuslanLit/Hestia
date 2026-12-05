@@ -4,7 +4,11 @@ import 'package:hestia/l10n/l10n.dart';
 
 class LoginScreen extends StatefulWidget {
   final Future<void> Function(String nickname, String password) onLogin;
-  final Future<void> Function(String nickname, String password) onRegister;
+  final Future<void> Function(
+    String nickname,
+    String password,
+    String inviteCode,
+  ) onRegister;
   final bool initialRegisterMode;
 
   const LoginScreen({
@@ -21,6 +25,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _nicknameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _inviteCtrl = TextEditingController();
   final _serverCtrl = TextEditingController(text: AppConfig.serverInput);
   bool _busy = false;
   String? _error;
@@ -69,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await AppConfig.setServerInput(_serverCtrl.text);
       if (_registerMode) {
-        await widget.onRegister(nick, password);
+        await widget.onRegister(nick, password, _inviteCtrl.text);
       } else {
         await widget.onLogin(nick, password);
       }
@@ -90,6 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _nicknameCtrl.dispose();
     _passwordCtrl.dispose();
+    _inviteCtrl.dispose();
     _serverCtrl.dispose();
     super.dispose();
   }
@@ -214,9 +220,30 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => _submit(),
+                            textInputAction: _registerMode
+                                ? TextInputAction.next
+                                : TextInputAction.done,
+                            onSubmitted:
+                                _registerMode ? null : (_) => _submit(),
                           ),
+                          if (_registerMode) ...[
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _inviteCtrl,
+                              decoration: InputDecoration(
+                                labelText: l10n.inviteCode,
+                                helperText: l10n.inviteCodeHint,
+                                helperMaxLines: 2,
+                                border: const OutlineInputBorder(),
+                              ),
+                              textCapitalization:
+                                  TextCapitalization.characters,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _submit(),
+                            ),
+                          ],
                           if (_error != null) ...[
                             const SizedBox(height: 10),
                             Text(

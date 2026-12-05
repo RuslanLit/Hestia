@@ -737,4 +737,17 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get onboardingGetStartedBody =>
       'Создайте новый аккаунт или войдите в существующий.';
+
+  @override
+  String get inviteCode => 'Код приглашения';
+
+  @override
+  String get inviteCodeHint => 'Его даёт тот, кто вас пригласил';
+
+  @override
+  String get inviteRequired => 'Для регистрации нужен код приглашения';
+
+  @override
+  String get inviteInvalid =>
+      'Код приглашения неверный, уже использован или просрочен';
 }

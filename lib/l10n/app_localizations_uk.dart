@@ -736,4 +736,17 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get onboardingGetStartedBody =>
       'Створіть новий акаунт або увійдіть в існуючий.';
+
+  @override
+  String get inviteCode => 'Код запрошення';
+
+  @override
+  String get inviteCodeHint => 'Його дає той, хто вас запросив';
+
+  @override
+  String get inviteRequired => 'Для реєстрації потрібен код запрошення';
+
+  @override
+  String get inviteInvalid =>
+      'Код запрошення неправильний, уже використаний або прострочений';
 }

@@ -218,5 +218,9 @@
   "onboardingCustomServer": "Власний сервер",
   "onboardingCustomServerBody": "Для self-hosted або приватних розгортань.",
   "onboardingGetStartedTitle": "Можна починати",
-  "onboardingGetStartedBody": "Створіть новий акаунт або увійдіть в існуючий."
+  "onboardingGetStartedBody": "Створіть новий акаунт або увійдіть в існуючий.",
+  "inviteCode": "Код запрошення",
+  "inviteCodeHint": "Його дає той, хто вас запросив",
+  "inviteRequired": "Для реєстрації потрібен код запрошення",
+  "inviteInvalid": "Код запрошення неправильний, уже використаний або прострочений"
 }

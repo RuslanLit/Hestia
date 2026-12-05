@@ -744,4 +744,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get onboardingGetStartedBody =>
       'Crea una cuenta nueva o inicia sesión con una existente.';
+
+  @override
+  String get inviteCode => 'Código de invitación';
+
+  @override
+  String get inviteCodeHint => 'Te lo da quien te ha invitado';
+
+  @override
+  String get inviteRequired =>
+      'Para registrarte necesitas un código de invitación';
+
+  @override
+  String get inviteInvalid =>
+      'El código de invitación es incorrecto, ya se usó o ha caducado';
 }

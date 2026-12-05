@@ -131,12 +131,6 @@ const CALL_MEDIA_CONFIG = {
 const SERVER_NAME = process.env.SERVER_NAME || 'Hestia';
 const REGISTRATION_ENABLED = process.env.REGISTRATION_ENABLED !== 'false';
 const INVITE_ONLY = process.env.INVITE_ONLY === 'true';
-const INVITE_CODES = new Set(
-  (process.env.INVITE_CODES || '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean),
-);
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const PUBLIC_STUN_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -2443,10 +2437,10 @@ function register(ws, msg) {
   const requestedPublicKey = normalizePublicKey(msg.publicKey);
   const inviteCode = String(msg.inviteCode || '').trim();
 
-  if (INVITE_ONLY && !INVITE_CODES.has(inviteCode)) {
+  if (INVITE_ONLY && !store.isInviteValid(inviteCode)) {
     return send(ws, {
       type: 'error',
-      message: 'Registration is invite-only.',
+      message: inviteCode ? 'Invite code is invalid or expired.' : 'Registration is invite-only.',
     });
   }
 
@@ -2485,10 +2479,20 @@ function register(ws, msg) {
     publicKey: requestedPublicKey,
   };
 
+  // Only now, so that a refused nickname or password does not burn the code.
+  if (INVITE_ONLY && !store.useInvite(inviteCode, user.id)) {
+    return send(ws, {
+      type: 'error',
+      message: 'Invite code is invalid or expired.',
+    });
+  }
+
   users.push(user);
   const session = createSession(user, msg);
   recordRetentionEvent(user.id, 'user_registered', { source: 'register' });
   saveData();
+  // the code is already marked as used: write the account at once
+  flushData();
 
   ws.authMethod = 'register';
   finishAuth(ws, user, session);

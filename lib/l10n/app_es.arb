@@ -311,5 +311,9 @@
   "onboardingCustomServer": "Servidor personalizado",
   "onboardingCustomServerBody": "Para instalaciones self-hosted o privadas.",
   "onboardingGetStartedTitle": "Todo listo",
-  "onboardingGetStartedBody": "Crea una cuenta nueva o inicia sesión con una existente."
+  "onboardingGetStartedBody": "Crea una cuenta nueva o inicia sesión con una existente.",
+  "inviteCode": "Código de invitación",
+  "inviteCodeHint": "Te lo da quien te ha invitado",
+  "inviteRequired": "Para registrarte necesitas un código de invitación",
+  "inviteInvalid": "El código de invitación es incorrecto, ya se usó o ha caducado"
 }
