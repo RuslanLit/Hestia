@@ -28,7 +28,6 @@ const String _kVersionUrl = AppConfig.defaultUpdateManifestUrl;
 class _VersionInfo {
   final String version; // e.g. "1.0.2"
   final String build; // e.g. "12"
-  final String apkUrl; // direct APK download link (Android only)
   final String downloadUrl; // current-platform installer or release page
   final String notes; // release notes shown in the dialog
   final bool platformAvailable;
@@ -37,7 +36,6 @@ class _VersionInfo {
   const _VersionInfo({
     required this.version,
     required this.build,
-    required this.apkUrl,
     required this.downloadUrl,
     required this.notes,
     required this.platformAvailable,
@@ -51,15 +49,12 @@ class _VersionInfo {
         platform is Map<String, dynamic> ? platform : <String, dynamic>{};
     final available = platformMap['available'];
     final platformUrl = platformMap['url'] as String?;
-    final legacyApkUrl = j['apk_url'] as String? ?? '';
     final legacyDownloadUrl = _legacyDownloadUrl(j);
 
     return _VersionInfo(
       version: j['version'] as String? ?? '',
       build: (j['build'] as Object?)?.toString() ?? '',
-      apkUrl: legacyApkUrl,
-      downloadUrl:
-          platformUrl?.ifNotEmpty ?? legacyApkUrl.ifNotEmpty ?? legacyDownloadUrl,
+      downloadUrl: platformUrl?.ifNotEmpty ?? legacyDownloadUrl,
       notes: j['notes'] as String? ??
           j['releaseNotesUrl'] as String? ??
           j['release_notes_url'] as String? ??
@@ -152,7 +147,6 @@ String _legacyDownloadUrl(Map<String, dynamic> j) {
   if (kIsWeb) {
     return j['web_url'] as String? ?? j['downloads_url'] as String? ?? '';
   }
-  if (Platform.isAndroid) return j['apk_url'] as String? ?? '';
   if (Platform.isWindows) {
     return j['windows_url'] as String? ?? j['downloads_url'] as String? ?? '';
   }
