@@ -441,6 +441,23 @@ test('by default the log does not say who talks to whom, and no analytics are ke
   } finally { server.child.kill(); }
 });
 
+test('no compatibility leftovers: only /api blob routes, no users.token column', async () => {
+  const server = await startServer();
+  try {
+    const base = `http://127.0.0.1:${server.port}`;
+    const config = await (await fetch(`${base}/api/config`)).json();
+    assert.ok(!JSON.stringify(config).includes('legacy'));
+    assert.strictEqual((await fetch(`${base}/upload_blob`, { method: 'POST', body: 'x' })).status, 404);
+    assert.strictEqual((await fetch(`${base}/download_blob/abc`)).status, 404);
+    assert.strictEqual((await fetch(`${base}/api/download_blob/abc`)).status, 401);
+    await register(server, '203.0.113.81');
+    const db = new Database(path.join(server.tmp, 'test.sqlite'), { readonly: true });
+    const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+    assert.ok(!columns.includes('token'), columns.join(','));
+    db.close();
+  } finally { server.child.kill(); }
+});
+
 (async () => {
   let failed = 0;
   for (const { name, fn } of tests) {

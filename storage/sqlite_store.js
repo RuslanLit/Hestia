@@ -50,7 +50,6 @@ class SQLiteStore {
         id TEXT PRIMARY KEY,
         nickname TEXT UNIQUE NOT NULL,
         passwordHash TEXT,
-        token TEXT,
         publicKey TEXT,
         allowUserDiscovery INTEGER DEFAULT 1,
         disabled INTEGER DEFAULT 0,
@@ -177,7 +176,6 @@ class SQLiteStore {
         id: row.id,
         nickname: row.nickname,
         passwordHash: row.passwordHash || undefined,
-        token: row.token || undefined,
         publicKey: row.publicKey || undefined,
         allowUserDiscovery: intToBool(row.allowUserDiscovery, true),
         disabled: intToBool(row.disabled, false),
@@ -295,7 +293,6 @@ class SQLiteStore {
         user.id,
         user.nickname,
         user.passwordHash || null,
-        user.token || null,
         user.publicKey || null,
         boolToInt(user.allowUserDiscovery, true),
         boolToInt(user.disabled, false),
@@ -432,13 +429,12 @@ class SQLiteStore {
       // first and could take its sessions with it.
       users: this.db.prepare(`
         INSERT INTO users (
-          id, nickname, passwordHash, token, publicKey, allowUserDiscovery,
+          id, nickname, passwordHash, publicKey, allowUserDiscovery,
           disabled, retentionState, createdAt, updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           nickname = excluded.nickname,
           passwordHash = excluded.passwordHash,
-          token = excluded.token,
           publicKey = excluded.publicKey,
           allowUserDiscovery = excluded.allowUserDiscovery,
           disabled = excluded.disabled,

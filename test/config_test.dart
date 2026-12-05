@@ -24,7 +24,6 @@ void main() {
       AppConfig.wsUrl,
       AppConfig.configUrl,
       AppConfig.uploadBlobUrl,
-      ...AppConfig.uploadBlobUrls,
       AppConfig.downloadBlobUrl('abc'),
     ]) {
       expect(url, isNot(contains('?')), reason: url);

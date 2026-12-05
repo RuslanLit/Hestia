@@ -22,8 +22,6 @@ class AppConfig {
   static bool _blobTransferEnabled = true;
   static String _blobUploadPath = '/api/upload_blob';
   static String _blobDownloadPath = '/api/download_blob/{blobId}';
-  static String _legacyBlobUploadPath = '/upload_blob';
-  static String _legacyBlobDownloadPath = '/download_blob/{blobId}';
 
   static Future<void> init() async {
     final watch = Stopwatch()..start();
@@ -61,17 +59,9 @@ class AppConfig {
   static String get uploadUrl => '$httpUrl/upload';
   static bool get blobTransferEnabled => _blobTransferEnabled;
   static String get uploadBlobUrl => _resolveHttpUrl(_blobUploadPath);
-  static List<String> get uploadBlobUrls =>
-      _uniqueUrls([_blobUploadPath, _legacyBlobUploadPath]);
-  static String downloadBlobUrl(String blobId) =>
-      downloadBlobUrls(blobId).first;
-  static List<String> downloadBlobUrls(String blobId) => _uniqueUrls([
+  static String downloadBlobUrl(String blobId) => _resolveHttpUrl(
         _blobDownloadPath.replaceAll('{blobId}', Uri.encodeComponent(blobId)),
-        _legacyBlobDownloadPath.replaceAll(
-          '{blobId}',
-          Uri.encodeComponent(blobId),
-        ),
-      ]);
+      );
 
   static void applyWebSocketPath(String path) {
     final normalizedPath = path.trim().isEmpty
@@ -98,14 +88,6 @@ class AppConfig {
     _blobDownloadPath = _configuredPath(
       config['downloadPath'],
       fallback: _blobDownloadPath,
-    );
-    _legacyBlobUploadPath = _configuredPath(
-      config['legacyUploadPath'],
-      fallback: _legacyBlobUploadPath,
-    );
-    _legacyBlobDownloadPath = _configuredPath(
-      config['legacyDownloadPath'],
-      fallback: _legacyBlobDownloadPath,
     );
   }
 
@@ -185,18 +167,6 @@ class AppConfig {
       return trimmed;
     }
     return trimmed.startsWith('/') ? trimmed : '/$trimmed';
-  }
-
-  static List<String> _uniqueUrls(List<String> paths) {
-    final seen = <String>{};
-    final urls = <String>[];
-    for (final path in paths) {
-      final url = _resolveHttpUrl(path);
-      if (seen.add(url)) {
-        urls.add(url);
-      }
-    }
-    return urls;
   }
 
   static String _resolveHttpUrl(String pathOrUrl) {

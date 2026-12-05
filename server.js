@@ -3123,7 +3123,7 @@ function handleDownloadBlob(req, res) {
     return jsonResponse(res, 429, { error: 'Too many requests. Try again later.' });
   }
   const url = requestUrl(req);
-  const match = url.pathname.match(/^\/(?:api\/)?download_blob\/([^/]+)$/);
+  const match = url.pathname.match(/^\/api\/download_blob\/([^/]+)$/);
   const blobId = String((match && match[1]) || url.searchParams.get('blobId') || '').trim();
   const blob = findBlobById(blobId);
   if (!blob ||
@@ -3167,8 +3167,6 @@ function backendConfigPayload() {
       enabled: true,
       uploadPath: '/api/upload_blob',
       downloadPath: '/api/download_blob/{blobId}',
-      legacyUploadPath: '/upload_blob',
-      legacyDownloadPath: '/download_blob/{blobId}',
     },
     queueLimits: {
       recipientMaxMessages: OFFLINE_QUEUE_RECIPIENT_MAX_MESSAGES,
@@ -3200,15 +3198,13 @@ async function handleHttpRequest(req, res) {
   }
 
   if (req.method === 'POST' &&
-      (url.pathname === '/api/upload_blob' || url.pathname === '/upload_blob')) {
+      url.pathname === '/api/upload_blob') {
     handleUploadBlob(req, res);
     return;
   }
 
   if (req.method === 'GET' &&
-      (url.pathname === '/download_blob' ||
-       url.pathname === '/api/download_blob' ||
-       url.pathname.startsWith('/download_blob/') ||
+      (url.pathname === '/api/download_blob' ||
        url.pathname.startsWith('/api/download_blob/'))) {
     handleDownloadBlob(req, res);
     return;

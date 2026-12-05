@@ -1172,7 +1172,7 @@ class ChatService extends ChangeNotifier {
     );
 
     http.Response? lastResponse;
-    for (final uploadUrl in AppConfig.uploadBlobUrls) {
+    for (final uploadUrl in [AppConfig.uploadBlobUrl]) {
       final uri = Uri.parse(uploadUrl).replace(
         queryParameters: {
           'toUserId': peerUserId,
@@ -1949,7 +1949,7 @@ class ChatService extends ChangeNotifier {
         authToken.isEmpty) {
       return null;
     }
-    for (final downloadUrl in AppConfig.downloadBlobUrls(blobId)) {
+    for (final downloadUrl in [AppConfig.downloadBlobUrl(blobId)]) {
       DiagnosticService.instance.log(
         'attachment download url=${_redactQuery(downloadUrl)} blobId=$blobId',
       );
