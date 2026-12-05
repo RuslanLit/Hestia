@@ -213,11 +213,6 @@ class LocalDataService {
   }
 
   Future<List<Conversation>> _loadWebConversations() async {
-    final migrated = await _migrateLegacyWebConversations();
-    if (migrated.isNotEmpty) {
-      return migrated;
-    }
-
     final indexRaw = await WebLargeStorage.getString(_webConversationIndexKey);
     if (indexRaw == null || indexRaw.trim().isEmpty) {
       return [];
@@ -279,27 +274,8 @@ class LocalDataService {
           ),
         );
       }
-      await _safePrefsRemove(_webConversationsKey);
     } catch (error) {
       debugPrint('[LocalDataService] Web conversation save failed: $error');
-    }
-  }
-
-  Future<List<Conversation>> _migrateLegacyWebConversations() async {
-    final legacyRaw = _requirePrefs().getString(_webConversationsKey);
-    if (legacyRaw == null || legacyRaw.trim().isEmpty) {
-      return [];
-    }
-
-    try {
-      final conversations = _decodeConversations(legacyRaw);
-      await _saveWebConversations(conversations);
-      await _safePrefsRemove(_webConversationsKey);
-      return conversations;
-    } catch (error) {
-      debugPrint(
-          '[LocalDataService] Legacy web conversation migration failed: $error');
-      return [];
     }
   }
 
@@ -543,15 +519,6 @@ class LocalDataService {
     }
   }
 
-  Future<void> _safePrefsRemove(String key) async {
-    try {
-      await _requirePrefs().remove(key);
-    } catch (error) {
-      debugPrint(
-          '[LocalDataService] SharedPreferences remove failed ($key): $error');
-    }
-  }
-
   Future<Directory> _resolveExportDirectory() async {
     final downloads = await getDownloadsDirectory();
     if (downloads != null) {
@@ -586,14 +553,6 @@ class LocalDataService {
       throw StateError('LocalDataService is not initialized.');
     }
     return prefs;
-  }
-
-  String get _webConversationsKey {
-    final currentUserId = _userId;
-    if (currentUserId == null) {
-      throw StateError('LocalDataService is not initialized.');
-    }
-    return 'hestia_${currentUserId}_conversations';
   }
 
   String get _webConversationIndexKey =>

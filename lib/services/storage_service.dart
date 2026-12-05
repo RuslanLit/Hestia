@@ -40,8 +40,8 @@ class StorageService {
     _prefs = await SharedPreferences.getInstance();
     secureReadFailed = false;
     try {
-      _authToken = await _readSecureWithMigration(_keyAuthToken);
-      _publicKey = await _readSecureWithMigration(_keyPublicKey);
+      _authToken = await _readSecure(_keyAuthToken);
+      _publicKey = await _readSecure(_keyPublicKey);
     } catch (error) {
       // The read threw (not "empty"): the account is probably still there.
       // Keep everything, report it, and let the caller decide.
@@ -158,24 +158,11 @@ class StorageService {
     await _prefs.remove('$_trustedPeerPrefix$peerUserId');
   }
 
-  Future<String?> _readSecureWithMigration(String key) async {
-    final secureValue = await AuthDiagnostics.readSecureRetrying(
-      _secureStorage,
-      key,
-      owner: 'StorageService',
-    );
-    if (secureValue != null && secureValue.isNotEmpty) {
-      await _prefs.remove(key);
-      return secureValue;
-    }
-    final legacyValue = _prefs.getString(key);
-    if (legacyValue == null || legacyValue.isEmpty) {
-      return null;
-    }
-    await _writeSecure(key, legacyValue);
-    await _prefs.remove(key);
-    return legacyValue;
-  }
+  Future<String?> _readSecure(String key) => AuthDiagnostics.readSecureRetrying(
+        _secureStorage,
+        key,
+        owner: 'StorageService',
+      );
 
   Future<void> _writeSecure(String key, String value) =>
       _secureStorage.write(key: key, value: value);

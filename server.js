@@ -419,27 +419,6 @@ function restoreQueuedPayload(item) {
   }
 }
 
-function migrateInlineQueuedAttachment(item) {
-  if (!item?.payload?.attachment?.base64 || item.attachmentRef) {
-    return false;
-  }
-  try {
-    item.attachmentRef = createAttachmentRef(
-      item.id,
-      item.payload.attachment,
-      Number(item.expiresAt || Date.now() + OFFLINE_TTL_MS),
-    );
-    item.attachmentBytes = Number(
-      item.attachmentBytes || queuedAttachmentBytes(item.payload),
-    );
-    item.payload = lightweightQueuedPayload(item.payload);
-    return true;
-  } catch (error) {
-    logWarn(`[queue] inline blob migration failed: ${error.message}`);
-    return false;
-  }
-}
-
 function cleanupOrphanQueueBlobs(queue) {
   ensureQueueBlobDir();
   const referenced = new Set(
@@ -600,9 +579,9 @@ const initialQueueCleanup = cleanupQueuedMessages(data.queuedMessages);
 data.queuedMessages = initialQueueCleanup.queue;
 const initialBlobCleanup = cleanupOrphanQueueBlobs(data.queuedMessages);
 const initialAttachmentBlobCleanup = cleanupStoredAttachmentBlobs();
-if (initialQueueCleanup.removed > 0 || initialQueueCleanup.migrated > 0) {
+if (initialQueueCleanup.removed > 0) {
   logInfo(
-    `[queue] startup cleanup removed ${initialQueueCleanup.removed} messages and migrated ${initialQueueCleanup.migrated} attachments`,
+    `[queue] startup cleanup removed ${initialQueueCleanup.removed} messages`,
   );
 }
 if (initialBlobCleanup > 0) {
@@ -613,7 +592,6 @@ if (initialAttachmentBlobCleanup > 0) {
 }
 if (
   initialQueueCleanup.removed > 0 ||
-  initialQueueCleanup.migrated > 0 ||
   initialBlobCleanup > 0 ||
   initialAttachmentBlobCleanup > 0
 ) {
@@ -1055,12 +1033,7 @@ function verifyPassword(password, storedHash) {
       .toString('hex');
     return timingSafeStringEqual(candidate, digest);
   }
-  const legacy = crypto.createHash('sha256').update(String(password)).digest('hex');
-  return timingSafeStringEqual(legacy, value);
-}
-
-function isLegacyPasswordHash(storedHash) {
-  return /^[a-f0-9]{64}$/i.test(String(storedHash || ''));
+  return false;
 }
 
 function timingSafeStringEqual(left, right) {
@@ -1260,7 +1233,7 @@ function runQueueMaintenance() {
   if (storedBlobs > 0) {
     logInfo(`[blob] cleanup removed ${storedBlobs} files`);
   }
-  if (cleanup.removed > 0 || cleanup.migrated > 0 || orphanBlobs > 0 || storedBlobs > 0) {
+  if (cleanup.removed > 0 || orphanBlobs > 0 || storedBlobs > 0) {
     saveData();
   }
 }
@@ -1270,15 +1243,11 @@ function cleanupQueuedMessages(queue) {
   const source = Array.isArray(queue) ? queue : [];
   const live = [];
   let removed = 0;
-  let migrated = 0;
   for (const item of source) {
     if (Number(item.expiresAt || 0) <= now) {
       deleteAttachmentRef(item);
       removed += 1;
       continue;
-    }
-    if (migrateInlineQueuedAttachment(item)) {
-      migrated += 1;
     }
     live.push(item);
   }
@@ -1342,7 +1311,6 @@ function cleanupQueuedMessages(queue) {
   return {
     queue: kept.sort((a, b) => Number(a.queuedAt || 0) - Number(b.queuedAt || 0)),
     removed,
-    migrated,
   };
 }
 
@@ -1554,7 +1522,7 @@ function deliverQueuedMessages(ws, userId) {
       queued: true,
     });
   }
-  if (cleanup.removed > 0 || cleanup.migrated > 0 || data.queuedMessages.length !== cleanup.queue.length) {
+  if (cleanup.removed > 0 || data.queuedMessages.length !== cleanup.queue.length) {
     saveData();
   }
 }
@@ -2380,9 +2348,6 @@ function auth(ws, msg) {
   user.sessions = [session];
   if (requestedPublicKey) {
     user.publicKey = requestedPublicKey;
-  }
-  if (isLegacyPasswordHash(user.passwordHash)) {
-    user.passwordHash = hashPassword(requestedPassword);
   }
   saveData();
   ws.authMethod = 'password';

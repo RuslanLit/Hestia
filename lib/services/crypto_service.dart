@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pointycastle/export.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'attachment_crypto.dart' as attachment_crypto;
 import 'auth_diagnostics.dart';
 import 'ec_point.dart';
@@ -257,8 +256,8 @@ class CryptoService {
       return;
     }
 
-    final storedPrivateKey = await _readSecureWithMigration(_privateKeyPref);
-    final storedPublicKey = await _readSecureWithMigration(_publicKeyPref);
+    final storedPrivateKey = await _readSecure(_privateKeyPref);
+    final storedPublicKey = await _readSecure(_publicKeyPref);
 
     if (storedPrivateKey != null && storedPublicKey != null) {
       final BigInt secret;
@@ -416,26 +415,11 @@ class CryptoService {
     return result;
   }
 
-  Future<String?> _readSecureWithMigration(String key) async {
-    final secureValue = await AuthDiagnostics.readSecureRetrying(
-      _secureStorage,
-      key,
-      owner: 'CryptoService',
-    );
-    if (secureValue != null && secureValue.isNotEmpty) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(key);
-      return secureValue;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final legacyValue = prefs.getString(key);
-    if (legacyValue == null || legacyValue.isEmpty) {
-      return null;
-    }
-    await _writeSecure(key, legacyValue);
-    await prefs.remove(key);
-    return legacyValue;
-  }
+  Future<String?> _readSecure(String key) => AuthDiagnostics.readSecureRetrying(
+        _secureStorage,
+        key,
+        owner: 'CryptoService',
+      );
 
   Future<void> _writeSecure(String key, String value) =>
       _secureStorage.write(key: key, value: value);
