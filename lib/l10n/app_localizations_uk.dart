@@ -769,4 +769,8 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get signedInElsewhere =>
       'У ваш обліковий запис увійшли з іншого пристрою. Якщо це були не ви, хтось знає ваш пароль: увійдіть знову й повідомте власника сервера.';
+
+  @override
+  String get clockOutOfRange =>
+      'Повідомлення не прийнято: його дата поза допустимими межами. Перевірте дату й час на обох телефонах.';
 }

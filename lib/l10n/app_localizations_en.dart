@@ -765,4 +765,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get signedInElsewhere =>
       'Your account was signed in on another device. If that was not you, someone knows your password: sign in again and tell the server owner.';
+
+  @override
+  String get clockOutOfRange =>
+      'A message was not accepted: its date is out of range. Check the date and time on both phones.';
 }

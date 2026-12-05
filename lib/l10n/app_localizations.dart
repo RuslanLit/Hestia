@@ -1493,6 +1493,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account was signed in on another device. If that was not you, someone knows your password: sign in again and tell the server owner.'**
   String get signedInElsewhere;
+
+  /// No description provided for @clockOutOfRange.
+  ///
+  /// In en, this message translates to:
+  /// **'A message was not accepted: its date is out of range. Check the date and time on both phones.'**
+  String get clockOutOfRange;
 }
 
 class _AppLocalizationsDelegate

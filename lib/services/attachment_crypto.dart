@@ -3,12 +3,44 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
-/// Pure, isolate-safe implementation of the HESTIA_FILE_V1 attachment format.
+/// Pure, isolate-safe implementation of the HESTIA_FILE_V2 attachment format.
 ///
 /// Nothing here touches CryptoService or any singleton: the conversation keys
 /// are derived on the main isolate and only their bytes are passed in.
-const attachmentPrefix = 'HESTIA_FILE_V1:';
-const attachmentMacLabel = 'Hestia attachment v1';
+const attachmentPrefix = 'HESTIA_FILE_V2:';
+const attachmentMacLabel = 'Hestia attachment v2';
+
+/// What the MAC of a V2 envelope covers. Every field is preceded by its
+/// length, so bytes cannot be moved from one field into the next.
+Uint8List envelopeMacInput({
+  required String label,
+  required Uint8List iv,
+  required Uint8List ciphertext,
+  required String senderPublicKey,
+  required String recipientPublicKey,
+  required String messageId,
+  required int sentAt,
+}) {
+  return _concat([
+    for (final field in [
+      utf8.encode(label),
+      iv,
+      ciphertext,
+      utf8.encode(senderPublicKey),
+      utf8.encode(recipientPublicKey),
+      utf8.encode(messageId),
+      utf8.encode('$sentAt'),
+    ]) ...[
+      [
+        field.length >> 24 & 0xff,
+        field.length >> 16 & 0xff,
+        field.length >> 8 & 0xff,
+        field.length & 0xff,
+      ],
+      field,
+    ],
+  ]);
+}
 
 class AttachmentSealRequest {
   final Uint8List encryptionKey;
@@ -21,8 +53,12 @@ class AttachmentSealRequest {
   final int sizeBytes;
   final Uint8List bytes;
   final Map<String, dynamic>? messageMetadata;
+  final String messageId;
+  final int sentAt;
 
   const AttachmentSealRequest({
+    required this.messageId,
+    required this.sentAt,
     required this.encryptionKey,
     required this.macKey,
     required this.iv,
@@ -41,14 +77,10 @@ class AttachmentOpenRequest {
   final Uint8List encryptionKey;
   final Uint8List macKey;
 
-  /// Used as the recipient key when the payload does not carry one.
-  final String ownPublicKey;
-
   const AttachmentOpenRequest({
     required this.value,
     required this.encryptionKey,
     required this.macKey,
-    required this.ownPublicKey,
   });
 }
 
@@ -60,6 +92,9 @@ class AttachmentHeader {
 }
 
 class OpenedAttachment {
+  /// Authenticated: part of both the MAC and the ciphertext.
+  final String messageId;
+  final int sentAt;
   final String name;
   final String kind;
   final int sizeBytes;
@@ -67,6 +102,8 @@ class OpenedAttachment {
   final Map<String, dynamic>? messageMetadata;
 
   const OpenedAttachment({
+    required this.messageId,
+    required this.sentAt,
     required this.name,
     required this.kind,
     required this.sizeBytes,
@@ -131,6 +168,8 @@ AttachmentHeader? _slowHeader(String value) {
 
 String sealAttachmentSync(AttachmentSealRequest r) {
   final plaintext = jsonEncode({
+    'id': r.messageId,
+    'sentAt': r.sentAt,
     'name': r.fileName,
     'kind': r.kind,
     'sizeBytes': r.sizeBytes,
@@ -145,17 +184,22 @@ String sealAttachmentSync(AttachmentSealRequest r) {
   );
   final mac = _hmacSha256(
     r.macKey,
-    _concat([
-      utf8.encode(attachmentMacLabel),
-      r.iv,
-      ciphertext,
-      utf8.encode(r.senderPublicKey),
-      utf8.encode(r.recipientPublicKey),
-    ]),
+    envelopeMacInput(
+      label: attachmentMacLabel,
+      iv: r.iv,
+      ciphertext: ciphertext,
+      senderPublicKey: r.senderPublicKey,
+      recipientPublicKey: r.recipientPublicKey,
+      messageId: r.messageId,
+      sentAt: r.sentAt,
+    ),
   );
+  // The keys stay first: readAttachmentHeader looks only at the beginning.
   final payload = jsonEncode({
     'senderPublicKey': r.senderPublicKey,
     'recipientPublicKey': r.recipientPublicKey,
+    'id': r.messageId,
+    'sentAt': r.sentAt,
     'iv': base64Encode(r.iv),
     'ciphertext': base64Encode(ciphertext),
     'mac': base64Encode(mac),
@@ -164,25 +208,29 @@ String sealAttachmentSync(AttachmentSealRequest r) {
 }
 
 OpenedAttachment openAttachmentSync(AttachmentOpenRequest r) {
+  if (!r.value.startsWith(attachmentPrefix)) {
+    throw StateError('Unsupported attachment format');
+  }
   final encoded = r.value.substring(attachmentPrefix.length);
   final payload = jsonDecode(utf8.decode(base64Decode(encoded)))
       as Map<String, dynamic>;
-  final senderPublicKey = payload['senderPublicKey'] as String;
-  final recipientPublicKey =
-      payload['recipientPublicKey'] as String? ?? r.ownPublicKey;
+  final messageId = payload['id'] as String;
+  final sentAt = payload['sentAt'] as int;
   final iv = base64Decode(payload['iv'] as String);
   final ciphertext = base64Decode(payload['ciphertext'] as String);
   final mac = base64Decode(payload['mac'] as String);
 
   final expectedMac = _hmacSha256(
     r.macKey,
-    _concat([
-      utf8.encode(attachmentMacLabel),
-      iv,
-      ciphertext,
-      utf8.encode(senderPublicKey),
-      utf8.encode(recipientPublicKey),
-    ]),
+    envelopeMacInput(
+      label: attachmentMacLabel,
+      iv: iv,
+      ciphertext: ciphertext,
+      senderPublicKey: payload['senderPublicKey'] as String,
+      recipientPublicKey: payload['recipientPublicKey'] as String,
+      messageId: messageId,
+      sentAt: sentAt,
+    ),
   );
   if (!_constantTimeEquals(mac, expectedMac)) {
     throw StateError('Encrypted payload verification failed');
@@ -195,8 +243,13 @@ OpenedAttachment openAttachmentSync(AttachmentOpenRequest r) {
     input: Uint8List.fromList(ciphertext),
   );
   final json = jsonDecode(utf8.decode(plaintext)) as Map<String, dynamic>;
+  if (json['id'] != messageId || json['sentAt'] != sentAt) {
+    throw StateError('Encrypted payload id or time mismatch');
+  }
   final data = base64Decode(json['base64'] as String);
   return OpenedAttachment(
+    messageId: messageId,
+    sentAt: sentAt,
     name: json['name'] as String? ?? 'attachment.bin',
     kind: json['kind'] as String? ?? 'document',
     sizeBytes: json['sizeBytes'] as int? ?? data.length,

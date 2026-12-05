@@ -6,7 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hestia/services/attachment_crypto.dart';
 import 'package:hestia/services/crypto_service.dart';
-import 'package:pointycastle/export.dart';
+import 'package:pointycastle/export.dart' show ECDomainParameters;
 import 'package:shared_preferences/shared_preferences.dart';
 
 Uint8List _random(int length, [int seed = 1]) {
@@ -16,92 +16,13 @@ Uint8List _random(int length, [int seed = 1]) {
   );
 }
 
-Uint8List _concat(List<List<int>> chunks) =>
-    Uint8List.fromList([for (final c in chunks) ...c]);
-
-Uint8List _hmac(Uint8List key, Uint8List data) {
-  final hmac = HMac(SHA256Digest(), 64)..init(KeyParameter(key));
-  return hmac.process(data);
-}
-
-Uint8List _cbc(bool encrypt, Uint8List key, Uint8List iv, Uint8List input) {
-  final cipher = PaddedBlockCipherImpl(
-    PKCS7Padding(),
-    CBCBlockCipher(AESEngine()),
-  )..init(
-      encrypt,
-      PaddedBlockCipherParameters<ParametersWithIV<KeyParameter>, Null>(
-        ParametersWithIV(KeyParameter(key), iv),
-        null,
-      ),
-    );
-  return cipher.process(input);
-}
-
-/// Independent copy of the pre-isolate implementation (the wire format that
-/// shipped before), used to prove both directions stay compatible.
-String _legacySeal({
-  required Uint8List encKey,
-  required Uint8List macKey,
-  required String sender,
-  required String recipient,
-  required Uint8List bytes,
-}) {
-  final plaintext = jsonEncode({
-    'name': 'legacy.bin',
-    'kind': 'document',
-    'sizeBytes': bytes.length,
-    'base64': base64Encode(bytes),
-  });
-  final iv = _random(16, 7);
-  final ciphertext =
-      _cbc(true, encKey, iv, Uint8List.fromList(utf8.encode(plaintext)));
-  final mac = _hmac(
-    macKey,
-    _concat([
-      utf8.encode('Hestia attachment v1'),
-      iv,
-      ciphertext,
-      utf8.encode(sender),
-      utf8.encode(recipient),
-    ]),
-  );
-  final payload = jsonEncode({
-    'senderPublicKey': sender,
-    'recipientPublicKey': recipient,
-    'iv': base64Encode(iv),
-    'ciphertext': base64Encode(ciphertext),
-    'mac': base64Encode(mac),
-  });
-  return 'HESTIA_FILE_V1:${base64Encode(utf8.encode(payload))}';
-}
-
-Uint8List _legacyOpen({
-  required Uint8List encKey,
-  required Uint8List macKey,
-  required String value,
-}) {
+/// Rewrites one field of a sealed payload without touching the MAC.
+String _tamper(String sealed, String field, Object value) {
   final payload = jsonDecode(
-    utf8.decode(base64Decode(value.substring('HESTIA_FILE_V1:'.length))),
+    utf8.decode(base64Decode(sealed.substring(attachmentPrefix.length))),
   ) as Map<String, dynamic>;
-  final iv = base64Decode(payload['iv'] as String);
-  final ciphertext = base64Decode(payload['ciphertext'] as String);
-  final mac = base64Decode(payload['mac'] as String);
-  final expected = _hmac(
-    macKey,
-    _concat([
-      utf8.encode('Hestia attachment v1'),
-      iv,
-      ciphertext,
-      utf8.encode(payload['senderPublicKey'] as String),
-      utf8.encode(payload['recipientPublicKey'] as String),
-    ]),
-  );
-  expect(mac, expected, reason: 'legacy MAC check must pass');
-  final json = jsonDecode(
-    utf8.decode(_cbc(false, encKey, Uint8List.fromList(iv), ciphertext)),
-  ) as Map<String, dynamic>;
-  return base64Decode(json['base64'] as String);
+  payload[field] = value;
+  return '$attachmentPrefix${base64Encode(utf8.encode(jsonEncode(payload)))}';
 }
 
 void main() {
@@ -113,6 +34,8 @@ void main() {
   const recipient = 'cmVjaXBpZW50LWtleQ==';
 
   AttachmentSealRequest seal(Uint8List bytes) => AttachmentSealRequest(
+        messageId: 'msg-1',
+        sentAt: 1000,
         encryptionKey: encKey,
         macKey: macKey,
         iv: _random(16, 3),
@@ -129,14 +52,13 @@ void main() {
         value: value,
         encryptionKey: encKey,
         macKey: macKey,
-        ownPublicKey: recipient,
       );
 
   group('attachment format (isolate implementation)', () {
     test('5 MB of random bytes survive encrypt -> decrypt', () async {
       final data = _random(5 * 1024 * 1024);
       final sealed = await sealAttachment(seal(data));
-      expect(sealed.startsWith('HESTIA_FILE_V1:'), isTrue);
+      expect(sealed.startsWith('HESTIA_FILE_V2:'), isTrue);
 
       final opened = await openAttachment(open(sealed));
       expect(opened.bytes, data);
@@ -146,40 +68,19 @@ void main() {
       expect(opened.messageMetadata, {'replyToMessageId': 'm1'});
     });
 
-    test('new output opens with the previous implementation', () async {
-      final data = _random(100 * 1024, 5);
-      final sealed = await sealAttachment(seal(data));
-      expect(
-        _legacyOpen(encKey: encKey, macKey: macKey, value: sealed),
-        data,
-      );
-    });
-
-    test('previous output opens with the new implementation', () async {
-      final data = _random(100 * 1024, 6);
-      final legacy = _legacySeal(
-        encKey: encKey,
-        macKey: macKey,
-        sender: sender,
-        recipient: recipient,
-        bytes: data,
-      );
-      final opened = await openAttachment(open(legacy));
-      expect(opened.bytes, data);
-      expect(opened.name, 'legacy.bin');
-    });
-
-    test('a tampered payload is rejected', () async {
+    test('id and time come back and cannot be changed', () async {
       final sealed = await sealAttachment(seal(_random(2048)));
-      final payload = jsonDecode(
-        utf8.decode(base64Decode(sealed.substring('HESTIA_FILE_V1:'.length))),
-      ) as Map<String, dynamic>;
-      final cipher = base64Decode(payload['ciphertext'] as String);
-      cipher[0] ^= 1;
-      payload['ciphertext'] = base64Encode(cipher);
-      final tampered =
-          'HESTIA_FILE_V1:${base64Encode(utf8.encode(jsonEncode(payload)))}';
-      expect(openAttachment(open(tampered)), throwsA(isA<StateError>()));
+      final opened = await openAttachment(open(sealed));
+      expect(opened.messageId, 'msg-1');
+      expect(opened.sentAt, 1000);
+      for (final forged in [
+        _tamper(sealed, 'id', 'msg-2'),
+        _tamper(sealed, 'sentAt', 2000),
+        _tamper(sealed, 'ciphertext', base64Encode(_random(64))),
+        sealed.replaceFirst('HESTIA_FILE_V2:', 'HESTIA_FILE_V1:'),
+      ]) {
+        await expectLater(openAttachment(open(forged)), throwsA(anything));
+      }
     });
 
     test('header is readable without decrypting', () async {
@@ -209,6 +110,7 @@ void main() {
         sizeBytes: data.length,
         bytes: data,
         recipientPublicKeyBase64: own,
+        messageId: 'msg-1',
       );
 
       final ok = await crypto.decryptAttachment(

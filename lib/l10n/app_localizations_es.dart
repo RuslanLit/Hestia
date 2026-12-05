@@ -778,4 +778,8 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get signedInElsewhere =>
       'Se inició sesión en tu cuenta desde otro dispositivo. Si no fuiste tú, alguien conoce tu contraseña: vuelve a entrar y avisa al dueño del servidor.';
+
+  @override
+  String get clockOutOfRange =>
+      'No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos.';
 }

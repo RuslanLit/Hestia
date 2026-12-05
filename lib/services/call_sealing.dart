@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'crypto_service.dart';
+import 'replay_guard.dart';
 
 /// Call setup data (SDP with the DTLS fingerprint, ICE candidates) travels in
 /// the same end-to-end envelope as a text message. Otherwise the server could
@@ -27,14 +29,15 @@ Future<Map<String, dynamic>> sealCallSignal(
     'sealed': await CryptoService.instance.encryptText(
       plaintext: jsonEncode(secret),
       recipientPublicKeyBase64: peerPublicKey,
+      messageId: 'call:${signal['callId']}:${Random.secure().nextInt(1 << 32)}',
     ),
   };
 }
 
 /// Returns the signal with the secret fields taken from the envelope, or null
 /// if it cannot be verified: not sealed, another key, damaged, or made for
-/// another call or signal type. Anything readable next to the envelope is
-/// ignored.
+/// another call or signal type, out of date or already seen. Anything readable
+/// next to the envelope is ignored.
 Future<Map<String, dynamic>?> openCallSignal(
   Map<String, dynamic> signal,
   String peerPublicKey,
@@ -44,16 +47,22 @@ Future<Map<String, dynamic>?> openCallSignal(
       !CryptoService.instance.isEncryptedTextPayload(sealed)) {
     return null;
   }
-  final text = await CryptoService.instance.decryptText(
+  final envelope = await CryptoService.instance.decryptText(
     sealed,
     expectedSenderPublicKey: peerPublicKey,
   );
-  if (CryptoService.instance.isDecryptFailureText(text)) {
+  if (envelope == null) {
+    return null;
+  }
+  final sender = signal['fromUserId'] as String? ?? '';
+  final guard = ReplayGuard.instance;
+  if (await guard.check(sender, envelope.messageId, envelope.sentAt) !=
+      Freshness.fresh) {
     return null;
   }
   final Object? secret;
   try {
-    secret = jsonDecode(text);
+    secret = jsonDecode(envelope.text);
   } on FormatException {
     return null;
   }
@@ -62,6 +71,7 @@ Future<Map<String, dynamic>?> openCallSignal(
       secret['callId'] != signal['callId']) {
     return null;
   }
+  await guard.record(sender, envelope.messageId, envelope.sentAt);
   return {
     for (final entry in signal.entries)
       if (entry.key != 'sealed' && !_secretFields.contains(entry.key))

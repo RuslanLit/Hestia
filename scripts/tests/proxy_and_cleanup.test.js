@@ -110,7 +110,7 @@ function uploadRequest(server, from, to, body) {
   return { request, done };
 }
 
-const blobBody = () => Buffer.from(`HESTIA_FILE_V1:${'A'.repeat(4000)}`);
+const blobBody = () => Buffer.from(`HESTIA_FILE_V2:${'A'.repeat(4000)}`);
 const blobFiles = (server) => {
   const dir = path.join(server.tmp, 'attachment_blobs');
   return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
@@ -365,9 +365,9 @@ test('call SDP and ICE are relayed only sealed', async () => {
     }));
     send({ type: 'call_sdp_offer', sdp: 'v=0 plain' });
     await waitFor(a.client, (m) => m.type === 'call_unavailable', 'plain SDP refused');
-    send({ type: 'call_sdp_offer', sealed: 'HESTIA_TEXT_V1:abc', sdp: 'v=0 plain', candidate: 'x' });
+    send({ type: 'call_sdp_offer', sealed: 'HESTIA_TEXT_V2:abc', sdp: 'v=0 plain', candidate: 'x' });
     const relayed = await waitFor(b.client, (m) => m.type === 'call_sdp_offer', 'sealed offer');
-    assert.strictEqual(relayed.sealed, 'HESTIA_TEXT_V1:abc');
+    assert.strictEqual(relayed.sealed, 'HESTIA_TEXT_V2:abc');
     assert.strictEqual(relayed.sdp, undefined);
     assert.strictEqual(relayed.candidate, undefined);
   } finally { server.child.kill(); }

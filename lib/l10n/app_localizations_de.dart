@@ -778,4 +778,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get signedInElsewhere =>
       'Ihr Konto wurde auf einem anderen Gerät angemeldet. Falls Sie das nicht waren, kennt jemand Ihr Passwort: melden Sie sich erneut an und informieren Sie den Serverbetreiber.';
+
+  @override
+  String get clockOutOfRange =>
+      'Eine Nachricht wurde nicht angenommen: Ihr Datum liegt außerhalb des Bereichs. Prüfen Sie Datum und Uhrzeit auf beiden Telefonen.';
 }

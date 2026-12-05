@@ -775,4 +775,8 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get signedInElsewhere =>
       'Zalogowano się na Twoje konto na innym urządzeniu. Jeśli to nie Ty, ktoś zna Twoje hasło: zaloguj się ponownie i powiadom właściciela serwera.';
+
+  @override
+  String get clockOutOfRange =>
+      'Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.';
 }

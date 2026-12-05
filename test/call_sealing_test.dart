@@ -19,6 +19,7 @@ void main() {
     'type': 'call_sdp_offer',
     'callId': 'c1',
     'toUserId': 'u2',
+    'fromUserId': 'u1',
     'sdp': 'v=0 a=fingerprint:sha-256 AA:BB',
   };
 
@@ -27,6 +28,9 @@ void main() {
     expect(sealed.containsKey('sdp'), isFalse);
     expect(sealed.toString(), isNot(contains('fingerprint')));
     expect(await openCallSignal(sealed, key), offer);
+
+    // The same envelope a second time is a replay.
+    expect(await openCallSignal(sealed, key), isNull);
 
     const ice = {
       'type': 'call_ice',

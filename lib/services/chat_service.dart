@@ -21,6 +21,7 @@ import 'crypto_service.dart';
 import 'call_sealing.dart';
 import 'diagnostic_service.dart';
 import 'key_trust.dart';
+import 'replay_guard.dart';
 import 'local_data_service.dart';
 import 'push_service.dart';
 import 'retention_service.dart';
@@ -869,6 +870,7 @@ class ChatService extends ChangeNotifier {
     final encryptedText = await CryptoService.instance.encryptText(
       plaintext: _encodeTextPayload(trimmed, metadata),
       recipientPublicKeyBase64: peerPublicKey,
+      messageId: messageId,
     );
 
     final message = ChatMessage(
@@ -1035,6 +1037,7 @@ class ChatService extends ChangeNotifier {
       sizeBytes: validation.sizeBytes,
       bytes: bytes,
       recipientPublicKeyBase64: peerPublicKey,
+      messageId: messageId,
       messageMetadata: metadata,
     );
     final blobId = AppConfig.blobTransferEnabled
@@ -1367,6 +1370,16 @@ class ChatService extends ChangeNotifier {
       publicKey: publicKey,
     );
     _onPeerKeyAccepted();
+  }
+
+  bool _clockProblemReported = false;
+
+  void _reportClockProblem() {
+    if (_clockProblemReported) {
+      return;
+    }
+    _clockProblemReported = true;
+    onError?.call('Message time is out of range.');
   }
 
   Future<void> _sendCallSignal(Map<String, dynamic> message) async {
@@ -1827,59 +1840,83 @@ class ChatService extends ChangeNotifier {
       return true;
     }
     final encryptedText = json['text'] as String? ?? '';
+    final attachmentJson = json['attachment'];
     // Only accept end-to-end encrypted content, and only from the key we know
     // for this contact. Rejected messages are not acknowledged, so the server
     // keeps them and offers them again later (e.g. after the user accepts a
     // changed key).
-    if (encryptedText.isNotEmpty &&
-        !CryptoService.instance.isEncryptedTextPayload(encryptedText)) {
+    bool reject(String reason) {
       DiagnosticService.instance.log(
-        'message rejected id=${_shortId(messageId)} reason=plaintext',
+        'message rejected id=${_shortId(messageId)} reason=$reason',
       );
       return false;
     }
-    final expectedSenderKey = _expectedSenderKey(fromUserId);
-    if (expectedSenderKey == null || expectedSenderKey.isEmpty) {
-      DiagnosticService.instance.log(
-        'message deferred id=${_shortId(messageId)} reason=sender_key_unknown',
-      );
-      return false;
-    }
-    final text = await CryptoService.instance.decryptText(
-      encryptedText,
-      expectedSenderPublicKey: expectedSenderKey,
-    );
-    if (CryptoService.instance.isEncryptedTextPayload(encryptedText) &&
-        CryptoService.instance.isDecryptFailureText(text)) {
-      return false;
-    }
-    final decodedText = _decodeTextPayload(text);
-    final attachmentJson = json['attachment'];
-    ChatAttachment? attachment;
-    Map<String, dynamic> metadata = decodedText.metadata;
 
     if (attachmentJson is Map) {
       if (attachmentJson['encrypted'] != true) {
-        DiagnosticService.instance.log(
-          'message rejected id=${_shortId(messageId)} reason=plain_attachment',
-        );
-        return false;
+        return reject('plain_attachment');
       }
-      final storedAttachment = await _storeIncomingAttachment(
-        messageId: messageId,
-        attachmentJson: Map<String, dynamic>.from(attachmentJson),
-        expectedSenderKey: expectedSenderKey,
+    } else if (encryptedText.isEmpty) {
+      return reject('nothing_encrypted');
+    }
+    final expectedSenderKey = _expectedSenderKey(fromUserId);
+    if (expectedSenderKey == null || expectedSenderKey.isEmpty) {
+      return reject('sender_key_unknown');
+    }
+
+    // Authenticated time of the envelope; its id must be the message id.
+    int? sentAt;
+    var plaintext = '';
+    if (encryptedText.isNotEmpty) {
+      final opened = await CryptoService.instance.decryptText(
+        encryptedText,
+        expectedSenderPublicKey: expectedSenderKey,
       );
-      attachment = storedAttachment?.attachment;
-      if (storedAttachment?.messageMetadata != null) {
-        metadata = {
-          ...metadata,
-          ...storedAttachment!.messageMetadata,
-        };
+      if (opened == null || opened.messageId != messageId) {
+        return reject('unverified_text');
       }
-      if (attachmentJson['encrypted'] == true && attachment == null) {
-        return false;
+      plaintext = opened.text;
+      sentAt = opened.sentAt;
+    }
+    DecryptedAttachmentData? decrypted;
+    if (attachmentJson is Map) {
+      final value = await _attachmentPayloadBase64(
+        Map<String, dynamic>.from(attachmentJson),
+      );
+      if (value != null && value.isNotEmpty) {
+        decrypted = await CryptoService.instance.decryptAttachment(
+          value,
+          expectedSenderPublicKey: expectedSenderKey,
+        );
       }
+      if (decrypted == null || decrypted.messageId != messageId) {
+        return reject('unverified_attachment');
+      }
+      sentAt = decrypted.sentAt;
+    }
+
+    final freshness =
+        await ReplayGuard.instance.check(fromUserId, messageId, sentAt!);
+    if (freshness == Freshness.replayed) {
+      // Already accepted once (and possibly deleted since): drop it.
+      return true;
+    }
+    if (freshness != Freshness.fresh) {
+      _reportClockProblem();
+      return reject(freshness.name);
+    }
+
+    final decodedText = _decodeTextPayload(plaintext);
+    ChatAttachment? attachment;
+    Map<String, dynamic> metadata = decodedText.metadata;
+    if (decrypted != null) {
+      final saved = await LocalDataService.instance.saveBytesAsAttachment(
+        messageId: messageId,
+        fileName: decrypted.name,
+        bytes: decrypted.bytes,
+      );
+      attachment = saved.attachment;
+      metadata = {...metadata, ...?decrypted.messageMetadata};
     }
 
     final message = ChatMessage(
@@ -1908,6 +1945,7 @@ class ChatService extends ChangeNotifier {
     );
 
     await _persistMessage(message, peerNickname: fromNickname);
+    await ReplayGuard.instance.record(fromUserId, messageId, sentAt);
     final firstReceived = await RetentionService.instance
         .markSeen(RetentionMoment.firstMessageReceived);
     if (firstReceived) {
@@ -1927,55 +1965,6 @@ class ChatService extends ChangeNotifier {
     await LocalDataService.instance.saveUnreadCounts(_unreadCounts);
     notifyListeners();
     return true;
-  }
-
-  Future<_StoredIncomingAttachment?> _storeIncomingAttachment({
-    required String messageId,
-    required Map<String, dynamic> attachmentJson,
-    required String expectedSenderKey,
-  }) async {
-    final base64Value = await _attachmentPayloadBase64(attachmentJson);
-    if (base64Value == null || base64Value.isEmpty) {
-      return null;
-    }
-
-    if (attachmentJson['encrypted'] == true) {
-      final decrypted = await CryptoService.instance.decryptAttachment(
-        base64Value,
-        expectedSenderPublicKey: expectedSenderKey,
-      );
-      if (decrypted == null) {
-        return null;
-      }
-
-      final saved = await LocalDataService.instance.saveBytesAsAttachment(
-        messageId: messageId,
-        fileName: decrypted.name,
-        bytes: decrypted.bytes,
-      );
-      return _StoredIncomingAttachment(
-        attachment: saved.attachment,
-        messageMetadata: decrypted.messageMetadata ?? const {},
-      );
-    }
-
-    final name = attachmentJson['name'] as String? ?? 'attachment.bin';
-    Uint8List bytes;
-    try {
-      bytes = base64Decode(base64Value);
-    } catch (_) {
-      return null;
-    }
-
-    final saved = await LocalDataService.instance.saveBytesAsAttachment(
-      messageId: messageId,
-      fileName: name,
-      bytes: bytes,
-    );
-    return _StoredIncomingAttachment(
-      attachment: saved.attachment,
-      messageMetadata: const {},
-    );
   }
 
   Future<String?> _attachmentPayloadBase64(
@@ -2229,6 +2218,7 @@ class ChatService extends ChangeNotifier {
       plaintext:
           _encodeTextPayload(message.text, _storedMessageMetadata(message)),
       recipientPublicKeyBase64: peerPublicKey,
+      messageId: message.id,
     );
     await _markMessageStatus(messageId, MessageDeliveryStatus.sending);
     _send({
@@ -2699,15 +2689,5 @@ class _DecodedMessagePayload {
   const _DecodedMessagePayload({
     required this.text,
     required this.metadata,
-  });
-}
-
-class _StoredIncomingAttachment {
-  final ChatAttachment attachment;
-  final Map<String, dynamic> messageMetadata;
-
-  const _StoredIncomingAttachment({
-    required this.attachment,
-    required this.messageMetadata,
   });
 }

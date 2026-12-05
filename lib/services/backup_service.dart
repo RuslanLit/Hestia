@@ -10,6 +10,7 @@ import '../config.dart';
 import '../models/models.dart';
 import 'crypto_service.dart';
 import 'local_data_service.dart';
+import 'replay_guard.dart';
 import 'storage_service.dart';
 
 class BackupService {
@@ -84,6 +85,7 @@ class BackupService {
       'cryptoIdentity': await CryptoService.instance.exportIdentityForBackup(),
       'trustedPeerKeys': StorageService.instance.exportTrustedPeerKeys(),
       'pinnedPeerKeys': StorageService.instance.exportPinnedPeerKeys(),
+      'seenMessageIds': await ReplayGuard.instance.export(),
       'localData': {
         'conversations':
             conversations.map((conversation) => conversation.toJson()).toList(),
@@ -159,6 +161,10 @@ class BackupService {
 
     await StorageService.instance.importPinnedPeerKeys(
       Map<String, dynamic>.from(payload['pinnedPeerKeys'] as Map? ?? {}),
+    );
+
+    await ReplayGuard.instance.import(
+      Map<String, dynamic>.from(payload['seenMessageIds'] as Map? ?? {}),
     );
 
     await LocalDataService.instance.init(profile.userId);

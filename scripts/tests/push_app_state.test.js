@@ -108,7 +108,7 @@ let messageCounter = 0;
 async function sendMessage(from, to) {
   const id = `m-${Date.now()}-${messageCounter += 1}`;
   const before = pushes().length;
-  from.client.send({ type: 'message', id, toUserId: to.userId, text: 'HESTIA_TEXT_V1:payload' });
+  from.client.send({ type: 'message', id, toUserId: to.userId, text: 'HESTIA_TEXT_V2:payload' });
   await from.client.waitFor((m) => m.type === 'message_sent' && m.message?.id === id, 'message_sent');
   await sleep(250); // the push is sent asynchronously
   return { id, newPushes: pushes().slice(before) };

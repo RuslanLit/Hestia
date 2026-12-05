@@ -660,6 +660,7 @@ extension HestiaErrorLocalizations on AppLocalizations {
     }
     if (message == 'Registration is invite-only.') return inviteRequired;
     if (message == 'Signed in on another device.') return signedInElsewhere;
+    if (message == 'Message time is out of range.') return clockOutOfRange;
     if (message == 'Invite code is invalid or expired.') return inviteInvalid;
     if (message == 'User is unavailable' || message == 'User is unavailable.') {
       return userUnavailable;

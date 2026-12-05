@@ -46,6 +46,7 @@ void main() {
       CryptoService.instance.encryptText(
         plaintext: 'hi',
         recipientPublicKeyBase64: base64Encode(offCurveKey()),
+        messageId: 'm1',
       ),
       throwsArgumentError,
     );

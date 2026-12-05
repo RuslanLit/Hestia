@@ -15,8 +15,9 @@ class CryptoService {
 
   static const _privateKeyPref = 'hestia_ecdh_private_key_v1';
   static const _publicKeyPref = 'hestia_ecdh_public_key_v1';
-  static const _messagePrefix = 'HESTIA_TEXT_V1:';
-  static const _attachmentPrefix = 'HESTIA_FILE_V1:';
+  static const _messagePrefix = 'HESTIA_TEXT_V2:';
+  static const _attachmentPrefix = attachment_crypto.attachmentPrefix;
+  static const _messageMacLabel = 'Hestia text v2';
   // resetOnError: false — flutter_secure_storage 10 wipes the stored values
   // when a read fails if this is left at its default (true). A failed read
   // must surface as an exception instead, and never erase the account.
@@ -65,10 +66,6 @@ class CryptoService {
 
   bool isEncryptedTextPayload(String value) => value.startsWith(_messagePrefix);
 
-  bool isDecryptFailureText(String value) =>
-      value == '[Encrypted message could not be verified]' ||
-      value == '[Encrypted message could not be decrypted]';
-
   String fingerprintForPublicKey(String publicKeyBase64) {
     final digest = SHA256Digest().process(base64Decode(publicKeyBase64));
     final hex = digest
@@ -82,38 +79,48 @@ class CryptoService {
     return groups.join(' ');
   }
 
+  /// [messageId] and [sentAt] are protected like the text itself, so the
+  /// server cannot present a message again under another id or time.
   Future<String> encryptText({
     required String plaintext,
     required String recipientPublicKeyBase64,
+    required String messageId,
+    DateTime? sentAt,
   }) async {
-    if (plaintext.isEmpty) {
-      return plaintext;
-    }
-
     await _ensureIdentityKey();
 
     final recipientPublicKey = _decodePublicKey(recipientPublicKeyBase64);
     final keyMaterial = _deriveConversationKeys(recipientPublicKey);
     final iv = _secureBytes(16);
+    final time = (sentAt ?? DateTime.now()).millisecondsSinceEpoch;
     final ciphertext = _aesCbc(
       encrypt: true,
       key: keyMaterial.encryptionKey,
       iv: iv,
-      input: Uint8List.fromList(utf8.encode(plaintext)),
+      input: Uint8List.fromList(utf8.encode(jsonEncode({
+        'id': messageId,
+        'sentAt': time,
+        'text': plaintext,
+      }))),
     );
-
-    final macInput = _concat([
-      utf8.encode('Hestia text v1'),
-      iv,
-      ciphertext,
-      utf8.encode(_publicKeyBase64!),
-      utf8.encode(recipientPublicKeyBase64),
-    ]);
-    final mac = _hmacSha256(keyMaterial.macKey, macInput);
+    final mac = _hmacSha256(
+      keyMaterial.macKey,
+      attachment_crypto.envelopeMacInput(
+        label: _messageMacLabel,
+        iv: iv,
+        ciphertext: ciphertext,
+        senderPublicKey: _publicKeyBase64!,
+        recipientPublicKey: recipientPublicKeyBase64,
+        messageId: messageId,
+        sentAt: time,
+      ),
+    );
 
     final payload = jsonEncode({
       'senderPublicKey': _publicKeyBase64,
       'recipientPublicKey': recipientPublicKeyBase64,
+      'id': messageId,
+      'sentAt': time,
       'iv': base64Encode(iv),
       'ciphertext': base64Encode(ciphertext),
       'mac': base64Encode(mac),
@@ -130,6 +137,8 @@ class CryptoService {
     required int sizeBytes,
     required Uint8List bytes,
     required String recipientPublicKeyBase64,
+    required String messageId,
+    DateTime? sentAt,
     Map<String, dynamic>? messageMetadata,
   }) async {
     await _ensureIdentityKey();
@@ -141,6 +150,8 @@ class CryptoService {
         encryptionKey: keyMaterial.encryptionKey,
         macKey: keyMaterial.macKey,
         iv: _secureBytes(16),
+        messageId: messageId,
+        sentAt: (sentAt ?? DateTime.now()).millisecondsSinceEpoch,
         senderPublicKey: _publicKeyBase64!,
         recipientPublicKey: recipientPublicKeyBase64,
         fileName: fileName,
@@ -155,13 +166,14 @@ class CryptoService {
   /// [expectedSenderPublicKey] is the key we know for the contact the server
   /// says sent this message. A payload made with any other key is rejected:
   /// otherwise the server could encrypt a message with its own key and label
-  /// it as coming from that contact.
-  Future<String> decryptText(
+  /// it as coming from that contact. Returns null for anything that cannot be
+  /// verified.
+  Future<OpenedText?> decryptText(
     String value, {
-    String? expectedSenderPublicKey,
+    required String expectedSenderPublicKey,
   }) async {
     if (!value.startsWith(_messagePrefix)) {
-      return value;
+      return null;
     }
 
     await _ensureIdentityKey();
@@ -171,43 +183,51 @@ class CryptoService {
       final payload = jsonDecode(utf8.decode(base64Decode(encoded)))
           as Map<String, dynamic>;
       final senderPublicKeyBase64 = payload['senderPublicKey'] as String;
-      if (expectedSenderPublicKey != null &&
-          senderPublicKeyBase64 != expectedSenderPublicKey) {
+      if (senderPublicKeyBase64 != expectedSenderPublicKey) {
         debugPrint('[CryptoService] decryptText: unexpected sender key');
-        return '[Encrypted message could not be verified]';
+        return null;
       }
-      final recipientPublicKeyBase64 =
-          payload['recipientPublicKey'] as String? ?? _publicKeyBase64!;
+      final messageId = payload['id'] as String;
+      final sentAt = payload['sentAt'] as int;
       final iv = base64Decode(payload['iv'] as String);
       final ciphertext = base64Decode(payload['ciphertext'] as String);
       final mac = base64Decode(payload['mac'] as String);
 
       final senderPublicKey = _decodePublicKey(senderPublicKeyBase64);
       final keyMaterial = _deriveConversationKeys(senderPublicKey);
-      final macInput = _concat([
-        utf8.encode('Hestia text v1'),
-        iv,
-        ciphertext,
-        utf8.encode(senderPublicKeyBase64),
-        utf8.encode(recipientPublicKeyBase64),
-      ]);
-      final expectedMac = _hmacSha256(keyMaterial.macKey, macInput);
-
+      final expectedMac = _hmacSha256(
+        keyMaterial.macKey,
+        attachment_crypto.envelopeMacInput(
+          label: _messageMacLabel,
+          iv: iv,
+          ciphertext: ciphertext,
+          senderPublicKey: senderPublicKeyBase64,
+          recipientPublicKey: payload['recipientPublicKey'] as String,
+          messageId: messageId,
+          sentAt: sentAt,
+        ),
+      );
       if (!_constantTimeEquals(mac, expectedMac)) {
-        return '[Encrypted message could not be verified]';
+        return null;
       }
 
-      final plaintext = _aesCbc(
+      final plaintext = jsonDecode(utf8.decode(_aesCbc(
         encrypt: false,
         key: keyMaterial.encryptionKey,
         iv: Uint8List.fromList(iv),
         input: Uint8List.fromList(ciphertext),
+      ))) as Map<String, dynamic>;
+      if (plaintext['id'] != messageId || plaintext['sentAt'] != sentAt) {
+        return null;
+      }
+      return OpenedText(
+        text: plaintext['text'] as String,
+        messageId: messageId,
+        sentAt: sentAt,
       );
-
-      return utf8.decode(plaintext);
     } catch (error) {
       debugPrint('[CryptoService] decryptText failed: $error');
-      return '[Encrypted message could not be decrypted]';
+      return null;
     }
   }
 
@@ -237,11 +257,12 @@ class CryptoService {
           value: value,
           encryptionKey: keyMaterial.encryptionKey,
           macKey: keyMaterial.macKey,
-          ownPublicKey: _publicKeyBase64!,
         ),
       );
 
       return DecryptedAttachmentData(
+        messageId: opened.messageId,
+        sentAt: opened.sentAt,
         name: opened.name,
         kind: opened.kind,
         sizeBytes: opened.sizeBytes,
@@ -435,7 +456,21 @@ class CryptoService {
       _secureStorage.write(key: key, value: value);
 }
 
+class OpenedText {
+  final String text;
+  final String messageId;
+  final int sentAt;
+
+  const OpenedText({
+    required this.text,
+    required this.messageId,
+    required this.sentAt,
+  });
+}
+
 class DecryptedAttachmentData {
+  final String messageId;
+  final int sentAt;
   final String name;
   final String kind;
   final int sizeBytes;
@@ -443,6 +478,8 @@ class DecryptedAttachmentData {
   final Map<String, dynamic>? messageMetadata;
 
   const DecryptedAttachmentData({
+    required this.messageId,
+    required this.sentAt,
     required this.name,
     required this.kind,
     required this.sizeBytes,

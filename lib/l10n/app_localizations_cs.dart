@@ -767,4 +767,8 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get signedInElsewhere =>
       'Do vašeho účtu se někdo přihlásil na jiném zařízení. Pokud jste to nebyli vy, někdo zná vaše heslo: přihlaste se znovu a informujte vlastníka serveru.';
+
+  @override
+  String get clockOutOfRange =>
+      'Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech.';
 }

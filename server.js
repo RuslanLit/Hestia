@@ -2614,7 +2614,7 @@ function relayMessage(ws, msg) {
       message: 'Message is too large.',
     });
   }
-  if (text && !text.startsWith('HESTIA_TEXT_V1:')) {
+  if (text && !text.startsWith('HESTIA_TEXT_V2:')) {
     logDebug(`[debug] message rejected sender=${sender.id} to=${recipient.id} reason=plaintext_or_invalid_envelope`);
     return send(ws, {
       type: 'error',
@@ -2740,7 +2740,7 @@ function relayCallSignal(ws, msg) {
     call_ice: MAX_CALL_ICE_BYTES,
   }[msg.type];
   if (sealedLimit !== undefined) {
-    if (typeof msg.sealed !== 'string' || !msg.sealed.startsWith('HESTIA_TEXT_V1:')) {
+    if (typeof msg.sealed !== 'string' || !msg.sealed.startsWith('HESTIA_TEXT_V2:')) {
       return callUnavailable('not_sealed');
     }
     if (boundedString(msg.sealed, sealedLimit) === null) {
@@ -3011,13 +3011,13 @@ function isLikelyBase64(value) {
 }
 
 function isEncryptedAttachmentPayload(value) {
-  if (!value.startsWith('HESTIA_FILE_V1:')) return false;
-  const encoded = value.slice('HESTIA_FILE_V1:'.length);
+  if (!value.startsWith('HESTIA_FILE_V2:')) return false;
+  const encoded = value.slice('HESTIA_FILE_V2:'.length);
   return encoded.length > 0 && isLikelyBase64(encoded);
 }
 
 function estimateEncryptedAttachmentPayloadBytes(value) {
-  const encoded = value.slice('HESTIA_FILE_V1:'.length);
+  const encoded = value.slice('HESTIA_FILE_V2:'.length);
   return estimateBase64DecodedBytes(encoded);
 }
 
@@ -3190,7 +3190,7 @@ function handleUploadBlob(req, res) {
       if (failed) {
         return;
       }
-      if (rejected || invalidPayloadChars || !prefix.startsWith('HESTIA_FILE_V1:')) {
+      if (rejected || invalidPayloadChars || !prefix.startsWith('HESTIA_FILE_V2:')) {
         try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
         return jsonResponse(res, 400, { error: 'Attachment validation failed.' });
       }
