@@ -1135,6 +1135,12 @@ function normalizePublicKey(value) {
   if (decoded.length !== 65 || decoded[0] !== 0x04) {
     return '';
   }
+  try {
+    // Throws for a point that is not on the curve (invalid-curve attack).
+    crypto.ECDH.convertKey(decoded, 'prime256v1');
+  } catch {
+    return '';
+  }
   return key;
 }
 
@@ -2299,6 +2305,10 @@ function auth(ws, msg) {
   const requestedPassword = String(msg.password || '');
   const requestedToken = String(msg.authToken || '').trim();
   const requestedPublicKey = normalizePublicKey(msg.publicKey);
+  if (msg.publicKey && !requestedPublicKey) {
+    logWarn('[auth] rejected reason=invalid_public_key');
+    return send(ws, { type: 'error', message: 'Invalid encryption key.' });
+  }
 
   if (requestedUserId && requestedToken) {
     const user = findUserById(requestedUserId);

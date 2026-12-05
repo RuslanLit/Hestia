@@ -23,7 +23,7 @@ const fcmLog = path.join(tmp, 'fcm.log');
 fs.writeFileSync(fcmLog, '');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const fakeKey = () => Buffer.concat([Buffer.from([4]), crypto.randomBytes(64)]).toString('base64');
+const fakeKey = () => crypto.createECDH('prime256v1').generateKeys('base64');
 
 function pushes() {
   return fs.readFileSync(fcmLog, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));

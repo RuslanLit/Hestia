@@ -74,7 +74,7 @@ async function register(server, forwardedFor, host) {
     type: 'register',
     nickname: `user${userCounter}x${Date.now() % 100000}`,
     password: 'secret-password',
-    publicKey: Buffer.concat([Buffer.from([4]), crypto.randomBytes(64)]).toString('base64'),
+    publicKey: crypto.createECDH('prime256v1').generateKeys('base64'),
     deviceId: crypto.randomUUID(),
     deviceName: 'test',
     platform: 'android',
@@ -296,7 +296,7 @@ async function tryRegister(server, forwardedFor, inviteCode, nickname) {
   const client = await open(server, forwardedFor);
   client.ws.send(JSON.stringify({
     type: 'register', nickname, password: 'secret-password', inviteCode,
-    publicKey: Buffer.concat([Buffer.from([4]), crypto.randomBytes(64)]).toString('base64'),
+    publicKey: crypto.createECDH('prime256v1').generateKeys('base64'),
     deviceId: crypto.randomUUID(), deviceName: 'test', platform: 'android',
   }));
   const reply = await waitFor(client, (m) => m.type === 'auth_ok' || m.type === 'error', 'register reply');
@@ -323,6 +323,34 @@ test('invite codes: one account each, deletable, expiring, no restart', async ()
     db.close();
     assert.strictEqual(await tryRegister(server, '203.0.113.53', expired, 'fourth'), invalid);
     assert.strictEqual(inviteCli(server, 'list'), '');
+  } finally { server.child.kill(); }
+});
+
+test('an off-curve public key is refused at registration and at both logins', async () => {
+  const server = await startServer();
+  try {
+    const good = crypto.createECDH('prime256v1').generateKeys();
+    const bad = Buffer.from(good);
+    bad[64] ^= 1;
+    const ask = async (message) => {
+      const client = await open(server);
+      client.ws.send(JSON.stringify({
+        deviceId: 'device-1', deviceName: 'test', platform: 'android', ...message,
+      }));
+      const reply = await waitFor(client, (m) => m.type === 'auth_ok' || m.type === 'error', 'auth reply');
+      client.ws.close();
+      return reply;
+    };
+    const account = { nickname: 'curve', password: 'secret-password' };
+    const key = (bytes) => ({ publicKey: bytes.toString('base64') });
+    assert.strictEqual((await ask({ type: 'register', ...account, ...key(bad) })).type, 'error');
+    const registered = await ask({ type: 'register', ...account, ...key(good) });
+    assert.strictEqual(registered.type, 'auth_ok');
+    const token = { userId: registered.userId, authToken: registered.authToken };
+    assert.strictEqual((await ask({ type: 'auth', ...account, ...key(bad) })).message, 'Invalid encryption key.');
+    assert.strictEqual((await ask({ type: 'auth', ...token, ...key(bad) })).message, 'Invalid encryption key.');
+    const after = await ask({ type: 'auth', ...account, ...key(good) });
+    assert.strictEqual(after.publicKey, good.toString('base64'));
   } finally { server.child.kill(); }
 });
 

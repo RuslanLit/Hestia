@@ -7,6 +7,7 @@ import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'attachment_crypto.dart' as attachment_crypto;
 import 'auth_diagnostics.dart';
+import 'ec_point.dart';
 
 class CryptoService {
   CryptoService._();
@@ -299,11 +300,10 @@ class CryptoService {
   }
 
   ECPublicKey _decodePublicKey(String publicKeyBase64) {
-    final point = _domain.curve.decodePoint(base64Decode(publicKeyBase64));
-    if (point == null) {
-      throw ArgumentError('Invalid public key');
-    }
-    return ECPublicKey(point, _domain);
+    return ECPublicKey(
+      decodeP256PublicKey(_domain.curve, base64Decode(publicKeyBase64)),
+      _domain,
+    );
   }
 
   _ConversationKeys _deriveConversationKeys(ECPublicKey peerPublicKey) {
