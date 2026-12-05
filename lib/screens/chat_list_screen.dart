@@ -22,6 +22,7 @@ import '../widgets/motion.dart';
 import '../widgets/notifications.dart';
 import '../widgets/ui_kit.dart';
 import 'chat_screen.dart';
+import 'invite_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -347,6 +348,12 @@ class _ChatListScreenState extends State<ChatListScreen>
     );
   }
 
+  void _openInvite() {
+    Navigator.of(context).push(
+      HestiaMotion.route((_) => const InviteScreen()),
+    );
+  }
+
   void _openChat(String peerUserId, String username) {
     if (_usesDesktopLayout(context)) {
       setState(() {
@@ -460,6 +467,11 @@ class _ChatListScreenState extends State<ChatListScreen>
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: l10n.invite,
+            icon: const Icon(Icons.card_giftcard),
+            onPressed: _openInvite,
+          ),
           PopupMenuButton<String>(
             tooltip: l10n.settings,
             icon: const Icon(Icons.more_vert),
@@ -607,6 +619,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                             subtitle: _connectionSubtitle(context),
                             onAddContact: _showFindUser,
                             onReload: _reload,
+                            onInvite: _openInvite,
                             onPrivacy: _editPrivacy,
                             onDevices: _showDevices,
                             onDiagnostics: _showDiagnostics,
@@ -867,6 +880,7 @@ class _DesktopLeftHeader extends StatelessWidget {
   final String subtitle;
   final VoidCallback onAddContact;
   final VoidCallback onReload;
+  final VoidCallback onInvite;
   final VoidCallback onPrivacy;
   final VoidCallback onDevices;
   final VoidCallback onDiagnostics;
@@ -880,6 +894,7 @@ class _DesktopLeftHeader extends StatelessWidget {
     required this.subtitle,
     required this.onAddContact,
     required this.onReload,
+    required this.onInvite,
     required this.onPrivacy,
     required this.onDevices,
     required this.onDiagnostics,
@@ -931,6 +946,11 @@ class _DesktopLeftHeader extends StatelessWidget {
                   tooltip: context.l10n.addContact,
                   icon: Icons.person_add_alt_1,
                   haptic: true,
+                ),
+                _MotionIconButton(
+                  onPressed: onInvite,
+                  tooltip: context.l10n.invite,
+                  icon: Icons.card_giftcard,
                 ),
                 _MotionIconButton(
                   onPressed: onReload,

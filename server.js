@@ -8,7 +8,7 @@ const path = require('path');
 const http = require('http');
 const net = require('net');
 const crypto = require('crypto');
-const { createSQLiteStore } = require('./storage/sqlite_store');
+const { createSQLiteStore, APP_INVITE_TTL_MS } = require('./storage/sqlite_store');
 
 const uuidv4 = () => crypto.randomUUID();
 
@@ -2431,6 +2431,36 @@ function register(ws, msg) {
   finishAuth(ws, user, session);
 }
 
+// Invite codes made in the app: an account sees and revokes only its own.
+const USER_INVITE_LIMIT = 5;
+
+function sendInvites(ws) {
+  send(ws, {
+    type: 'invites',
+    invites: store.listUserInvites(ws.userId),
+    // null: no limit (administrator)
+    limit: store.isAdmin(ws.userId) ? null : USER_INVITE_LIMIT,
+  });
+}
+
+function createUserInvite(ws) {
+  const admin = store.isAdmin(ws.userId);
+  if (!admin && !rateLimit(ws, 'invite_create', 20, 60 * 60 * 1000)) {
+    return tooManyRequests(ws);
+  }
+  if (!admin && store.listUserInvites(ws.userId).length >= USER_INVITE_LIMIT) {
+    send(ws, { type: 'invite_error', reason: 'limit' });
+    return sendInvites(ws);
+  }
+  store.createInvite(Date.now(), { createdBy: ws.userId, ttlMs: APP_INVITE_TTL_MS });
+  return sendInvites(ws);
+}
+
+function revokeUserInvite(ws, msg) {
+  store.deleteUserInvite(String(msg.code || ''), ws.userId);
+  return sendInvites(ws);
+}
+
 function relayMessage(ws, msg) {
   if (!ws.userId) {
     logDebug('[debug] message rejected reason=unauthenticated');
@@ -3379,6 +3409,18 @@ wss.on('connection', (ws, req) => {
 
     if (msg.type === 'update_privacy_settings') {
       return updatePrivacySettings(ws, msg);
+    }
+
+    if (msg.type === 'get_invites') {
+      return sendInvites(ws);
+    }
+
+    if (msg.type === 'create_invite') {
+      return createUserInvite(ws);
+    }
+
+    if (msg.type === 'revoke_invite') {
+      return revokeUserInvite(ws, msg);
     }
 
     if (msg.type === 'get_sessions') {

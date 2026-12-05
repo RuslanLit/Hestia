@@ -303,6 +303,93 @@ async function tryRegister(server, forwardedFor, inviteCode, nickname) {
   return reply.type === 'auth_ok' ? 'ok' : reply.message;
 }
 
+test('app invites: limit, own codes only, one account each, admin has no limit', async () => {
+  const server = await startServer({ INVITE_ONLY: 'true' });
+  try {
+    const env = { PATH: process.env.PATH, DB_FILE: path.join(server.tmp, 'test.sqlite') };
+    const cli = (script, ...args) => execFileSync(
+      process.execPath, [path.join(ROOT, 'scripts', script), ...args], { env, encoding: 'utf8' },
+    );
+    const register = async (address, nickname, inviteCode) => {
+      const client = await open(server, address);
+      client.ws.send(JSON.stringify({
+        type: 'register', nickname, password: 'secret-password', inviteCode,
+        publicKey: crypto.createECDH('prime256v1').generateKeys('base64'), deviceId: crypto.randomUUID(), deviceName: 'test', platform: 'android',
+      }));
+      const reply = await waitFor(
+        client, (m) => m.type === 'auth_ok' || m.type === 'error', 'register reply');
+      assert.strictEqual(reply.type, 'auth_ok', `${nickname} registered`);
+      return client;
+    };
+    // Sends one request and returns the list that answers it.
+    const ask = async (client, request) => {
+      const before = client.received.filter((m) => m.type === 'invites').length;
+      client.ws.send(JSON.stringify(request));
+      await waitFor(
+        client, () => client.received.filter((m) => m.type === 'invites').length > before, 'invites');
+      return client.received.filter((m) => m.type === 'invites').pop();
+    };
+
+    const owner = await register('203.0.113.61', 'Руслан', cli('invite.js', 'new').split(' ')[0]);
+    const other = await register('203.0.113.62', 'other', cli('invite.js', 'new').split(' ')[0]);
+
+    let mine = await ask(owner, { type: 'get_invites' });
+    assert.deepStrictEqual([mine.invites, mine.limit], [[], 5], 'CLI codes are not listed');
+    for (let i = 0; i < 5; i += 1) mine = await ask(owner, { type: 'create_invite' });
+    assert.strictEqual(mine.invites.length, 5);
+    const days = (mine.invites[0].expiresAt - Date.now()) / 86400000;
+    assert.ok(days > 6.99 && days <= 7, `valid 7 days, got ${days}`);
+    mine = await ask(owner, { type: 'create_invite' });
+    assert.strictEqual(mine.invites.length, 5, 'sixth refused');
+    assert.ok(owner.received.some((m) => m.type === 'invite_error' && m.reason === 'limit'));
+
+    const [first, second] = mine.invites.map((invite) => invite.code);
+    assert.deepStrictEqual((await ask(other, { type: 'get_invites' })).invites, []);
+    await ask(other, { type: 'revoke_invite', code: first });
+    mine = await ask(owner, { type: 'get_invites' });
+    assert.strictEqual(mine.invites.length, 5, 'another account cannot revoke it');
+    mine = await ask(owner, { type: 'revoke_invite', code: first });
+    assert.strictEqual(mine.invites.length, 4);
+    assert.strictEqual(
+      await tryRegister(server, '203.0.113.63', first, 'revoked'),
+      'Invite code is invalid or expired.');
+
+    // A used code leaves the list and frees a place.
+    await register('203.0.113.64', 'friend', second);
+    assert.strictEqual((await ask(owner, { type: 'get_invites' })).invites.length, 3);
+
+    // The flag is set while the server runs and survives its writes.
+    assert.match(cli('admin.js', 'add', 'руслан'), /Руслан: administrator/);
+    for (let i = 0; i < 4; i += 1) mine = await ask(owner, { type: 'create_invite' });
+    assert.deepStrictEqual([mine.invites.length, mine.limit], [7, null]);
+    await register('203.0.113.65', 'later', mine.invites[0].code);
+    assert.strictEqual(cli('admin.js', 'list').trim(), 'Руслан');
+    assert.strictEqual((await ask(other, { type: 'get_invites' })).limit, 5);
+    cli('admin.js', 'remove', 'Руслан');
+    assert.strictEqual((await ask(owner, { type: 'get_invites' })).limit, 5);
+  } finally {
+    server.child.kill();
+  }
+});
+
+test('a database without the createdBy column is upgraded, codes stay', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hestia-invite-upgrade-'));
+  const file = path.join(tmp, 'old.sqlite');
+  const Database = require('better-sqlite3');
+  const old = new Database(file);
+  old.exec(`CREATE TABLE invites (code TEXT PRIMARY KEY, createdAt INTEGER NOT NULL,
+    expiresAt INTEGER NOT NULL, usedAt INTEGER, usedBy TEXT)`);
+  old.prepare('INSERT INTO invites (code, createdAt, expiresAt) VALUES (?, ?, ?)')
+    .run('ABCD2345', Date.now(), Date.now() + 60000);
+  old.close();
+  const { createSQLiteStore } = require(path.join(ROOT, 'storage', 'sqlite_store'));
+  const store = createSQLiteStore(file);
+  assert.ok(store.isInviteValid('abcd-2345'));
+  assert.strictEqual(store.createInvite(Date.now(), { createdBy: 'u1' }).code.length, 8);
+  assert.strictEqual(store.listUserInvites('u1').length, 1);
+  store.db.close();
+});
+
 test('invite codes: one account each, deletable, expiring, no restart', async () => {
   const server = await startServer({ INVITE_ONLY: 'true' });
   try {

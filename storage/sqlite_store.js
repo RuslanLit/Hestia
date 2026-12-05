@@ -145,7 +145,14 @@ class SQLiteStore {
         createdAt INTEGER NOT NULL,
         expiresAt INTEGER NOT NULL,
         usedAt INTEGER,
-        usedBy TEXT
+        usedBy TEXT,
+        createdBy TEXT
+      );
+
+      -- set on the server only (scripts/admin.js); kept apart from users, which
+      -- the running server rewrites from memory
+      CREATE TABLE IF NOT EXISTS admins (
+        userId TEXT PRIMARY KEY
       );
 
       CREATE TABLE IF NOT EXISTS retention_events (
@@ -168,6 +175,12 @@ class SQLiteStore {
       CREATE INDEX IF NOT EXISTS idx_queued_messages_expiresAt ON queued_messages(expiresAt);
       CREATE INDEX IF NOT EXISTS idx_push_tokens_userId ON push_tokens(userId);
     `);
+
+    // Databases made before the app could create invites.
+    const inviteColumns = this.db.pragma('table_info(invites)').map((column) => column.name);
+    if (!inviteColumns.includes('createdBy')) {
+      this.db.exec('ALTER TABLE invites ADD COLUMN createdBy TEXT');
+    }
   }
 
   loadData() {
@@ -690,7 +703,9 @@ class SQLiteStore {
   }
 }
 
+// Codes made on the server (invite.js) and codes made in the app.
 const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+const APP_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // no 0/O and 1/I, the code is typed by hand
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INVITE_LENGTH = 8;
@@ -700,14 +715,18 @@ function normalizeInviteCode(value) {
   return String(value || '').toUpperCase().replace(/[\s-]/g, '');
 }
 
-SQLiteStore.prototype.createInvite = function createInvite(now = Date.now()) {
+SQLiteStore.prototype.createInvite = function createInvite(
+  now = Date.now(),
+  { createdBy = null, ttlMs = INVITE_TTL_MS } = {},
+) {
   const code = Array.from(
     { length: INVITE_LENGTH },
     () => INVITE_ALPHABET[crypto.randomInt(INVITE_ALPHABET.length)],
   ).join('');
-  const expiresAt = now + INVITE_TTL_MS;
-  this.db.prepare('INSERT INTO invites (code, createdAt, expiresAt) VALUES (?, ?, ?)')
-    .run(code, now, expiresAt);
+  const expiresAt = now + ttlMs;
+  this.db.prepare(
+    'INSERT INTO invites (code, createdAt, expiresAt, createdBy) VALUES (?, ?, ?, ?)',
+  ).run(code, now, expiresAt, createdBy);
   return { code, expiresAt };
 };
 
@@ -736,6 +755,31 @@ SQLiteStore.prototype.useInvite = function useInvite(code, userId, now = Date.no
   ).run(now, userId, normalizeInviteCode(code), now).changes === 1;
 };
 
+// The unused, unexpired codes one account made itself.
+SQLiteStore.prototype.listUserInvites = function listUserInvites(userId, now = Date.now()) {
+  return this.db.prepare(
+    `SELECT code, expiresAt FROM invites
+     WHERE createdBy = ? AND usedAt IS NULL AND expiresAt > ? ORDER BY createdAt`,
+  ).all(userId, now);
+};
+
+// An account can revoke only its own unused codes.
+SQLiteStore.prototype.deleteUserInvite = function deleteUserInvite(code, userId) {
+  return this.db.prepare(
+    'DELETE FROM invites WHERE code = ? AND createdBy = ? AND usedAt IS NULL',
+  ).run(normalizeInviteCode(code), userId).changes === 1;
+};
+
+SQLiteStore.prototype.isAdmin = function isAdmin(userId) {
+  return Boolean(this.db.prepare('SELECT 1 FROM admins WHERE userId = ?').get(userId));
+};
+
+SQLiteStore.prototype.setAdmin = function setAdmin(userId, admin) {
+  this.db.prepare(admin
+    ? 'INSERT OR IGNORE INTO admins (userId) VALUES (?)'
+    : 'DELETE FROM admins WHERE userId = ?').run(userId);
+};
+
 function createSQLiteStore(filePath) {
   return new SQLiteStore(filePath);
 }
@@ -743,4 +787,5 @@ function createSQLiteStore(filePath) {
 module.exports = {
   SQLiteStore,
   createSQLiteStore,
+  APP_INVITE_TTL_MS,
 };

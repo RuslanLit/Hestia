@@ -81,6 +81,14 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    // The system "Share" menu.
+                    "shareText" -> {
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") ?: "")
+                        startActivity(Intent.createChooser(send, null))
+                        result.success(null)
+                    }
                     // Keeps the screen on while a video call is running.
                     "setKeepScreenOn" -> {
                         val on = call.argument<Boolean>("on") ?: false

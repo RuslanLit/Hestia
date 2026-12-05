@@ -47,7 +47,7 @@ charger and check the battery for swelling every few weeks.
 From the repository on the PC (`phone` = SSH host):
 
     ssh phone 'mkdir -p ~/hestia/{app,public,data,secrets,acme}; chmod 700 ~/hestia/{data,secrets}'
-    rsync -a --relative server.js storage scripts/invite.js package.json package-lock.json phone:hestia/app/
+    rsync -a --relative server.js storage scripts/invite.js scripts/admin.js package.json package-lock.json phone:hestia/app/
     rsync -a --exclude='*.apk' --exclude='*.ps1' Landing_Hestia/ phone:hestia/public/
     rsync -a --chmod=F600 /path/to/fcm.json phone:hestia/secrets/fcm.json
 
@@ -75,10 +75,16 @@ recipient, 5 GiB for the server. Registration is invite-only.
     ssh phone '~/hestia/invite.sh list'       # unused, not expired
     ssh phone '~/hestia/invite.sh del XXXX-XXXX'
 
-A code creates one account and is valid for 3 days. Codes live in the server
-database; nothing is restarted. Deleting a code does not touch accounts. The
+A code creates one account. Codes made this way are valid for 3 days. Codes
+live in the server database; nothing is restarted. Deleting a code does not touch accounts. The
 user types it in the app on the registration screen (case, spaces and dashes do
 not matter).
+
+The app has its own "Invite" screen: each account creates codes valid for 7
+days, at most 5 active at a time, and sees and revokes only its own. An
+administrator has no limit. Only the server can make one:
+
+    ssh phone 'cd ~/hestia/app && node scripts/admin.js add NICKNAME'   # remove, list
 
 ## 4. nginx
 
@@ -143,7 +149,7 @@ the home Wi-Fi `https://hestiachat.site` does not open.
 
 ## Update the backend
 
-    rsync -a --relative server.js storage scripts/invite.js package.json package-lock.json phone:hestia/app/
+    rsync -a --relative server.js storage scripts/invite.js scripts/admin.js package.json package-lock.json phone:hestia/app/
     ssh phone 'sv restart $PREFIX/var/service/hestia'
 
 Run `npm ci` and the module build again if `package-lock.json` changed.

@@ -749,4 +749,44 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Eine Nachricht wurde nicht angenommen: Ihr Datum liegt außerhalb des Bereichs. Prüfen Sie Datum und Uhrzeit auf beiden Telefonen.';
+
+  @override
+  String get invite => 'Einladen';
+
+  @override
+  String get inviteIntro =>
+      'Jeder Code erstellt ein neues Konto und gilt 7 Tage.';
+
+  @override
+  String get inviteCreate => 'Code erstellen';
+
+  @override
+  String get inviteShare => 'Teilen';
+
+  @override
+  String inviteValidUntil(String date) {
+    return 'Gültig bis $date';
+  }
+
+  @override
+  String get inviteNone => 'Keine aktiven Codes.';
+
+  @override
+  String inviteLimitInfo(int used, int limit) {
+    return 'Aktive Codes: $used von $limit';
+  }
+
+  @override
+  String get inviteUnlimited => 'Unbegrenzt viele aktive Codes.';
+
+  @override
+  String get inviteOffline => 'Keine Verbindung zum Server.';
+
+  @override
+  String get inviteCopied => 'Einladung kopiert.';
+
+  @override
+  String inviteShareText(String code, String url, String date) {
+    return 'Ich lade dich zu Hestia ein.\nEinladungscode: $code (gültig bis $date)\nApp herunterladen: $url';
+  }
 }

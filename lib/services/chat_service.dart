@@ -11,6 +11,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../build_info.dart';
 import '../config.dart';
+import '../models/invite_code.dart';
 import '../models/models.dart';
 import 'attachment_policy.dart';
 import 'auth_diagnostics.dart';
@@ -708,6 +709,30 @@ class ChatService extends ChangeNotifier {
         debugPrint('[ChatService] Push call reject failed: $error');
       }
     }
+  }
+
+  /// This account's unused invite codes; null until the server answered.
+  List<InviteCode>? get invites => _invites;
+  List<InviteCode>? _invites;
+
+  /// How many active codes the account may have; null: no limit.
+  int? get inviteLimit => _inviteLimit;
+  int? _inviteLimit;
+
+  /// Each returns false if there is no connection to send it on.
+  bool requestInvites() => _sendInviteRequest({'type': 'get_invites'});
+
+  bool createInvite() => _sendInviteRequest({'type': 'create_invite'});
+
+  bool revokeInvite(String code) =>
+      _sendInviteRequest({'type': 'revoke_invite', 'code': code});
+
+  bool _sendInviteRequest(Map<String, dynamic> request) {
+    if (!_isConnected) {
+      return false;
+    }
+    _send(request);
+    return true;
   }
 
   Future<void> revokeSession(String sessionId) async {
@@ -1579,6 +1604,7 @@ class ChatService extends ChangeNotifier {
 
     switch (type) {
       case 'auth_ok':
+        _invites = null;
         final user = UserProfile(
           userId: json['userId'] as String,
           nickname: json['nickname'] as String,
@@ -1690,6 +1716,14 @@ class ChatService extends ChangeNotifier {
         _sessions
           ..clear()
           ..addAll(sessions);
+        notifyListeners();
+        break;
+      case 'invites':
+        _invites = (json['invites'] as List<dynamic>? ?? [])
+            .map((item) =>
+                InviteCode.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList();
+        _inviteLimit = (json['limit'] as num?)?.toInt();
         notifyListeners();
         break;
       case 'session_revoked':

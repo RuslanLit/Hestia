@@ -749,4 +749,44 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos.';
+
+  @override
+  String get invite => 'Invitar';
+
+  @override
+  String get inviteIntro =>
+      'Cada código crea una cuenta nueva y es válido durante 7 días.';
+
+  @override
+  String get inviteCreate => 'Crear código';
+
+  @override
+  String get inviteShare => 'Compartir';
+
+  @override
+  String inviteValidUntil(String date) {
+    return 'Válido hasta el $date';
+  }
+
+  @override
+  String get inviteNone => 'No tienes códigos activos.';
+
+  @override
+  String inviteLimitInfo(int used, int limit) {
+    return 'Códigos activos: $used de $limit';
+  }
+
+  @override
+  String get inviteUnlimited => 'Sin límite de códigos activos.';
+
+  @override
+  String get inviteOffline => 'Sin conexión con el servidor.';
+
+  @override
+  String get inviteCopied => 'Invitación copiada.';
+
+  @override
+  String inviteShareText(String code, String url, String date) {
+    return 'Te invito a Hestia.\nCódigo de invitación: $code (válido hasta el $date)\nDescarga la aplicación: $url';
+  }
 }

@@ -746,4 +746,44 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.';
+
+  @override
+  String get invite => 'Zaproś';
+
+  @override
+  String get inviteIntro =>
+      'Każdy kod pozwala założyć jedno nowe konto i jest ważny 7 dni.';
+
+  @override
+  String get inviteCreate => 'Utwórz kod';
+
+  @override
+  String get inviteShare => 'Udostępnij';
+
+  @override
+  String inviteValidUntil(String date) {
+    return 'Ważny do $date';
+  }
+
+  @override
+  String get inviteNone => 'Brak aktywnych kodów.';
+
+  @override
+  String inviteLimitInfo(int used, int limit) {
+    return 'Aktywne kody: $used z $limit';
+  }
+
+  @override
+  String get inviteUnlimited => 'Liczba aktywnych kodów bez limitu.';
+
+  @override
+  String get inviteOffline => 'Brak połączenia z serwerem.';
+
+  @override
+  String get inviteCopied => 'Zaproszenie skopiowane.';
+
+  @override
+  String inviteShareText(String code, String url, String date) {
+    return 'Zapraszam Cię do Hestii.\nKod zaproszenia: $code (ważny do $date)\nPobierz aplikację: $url';
+  }
 }

@@ -741,4 +741,44 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Сообщение не принято: его дата вне допустимых пределов. Проверьте дату и время на обоих телефонах.';
+
+  @override
+  String get invite => 'Пригласить';
+
+  @override
+  String get inviteIntro =>
+      'Каждый код создаёт один новый аккаунт и действует 7 дней.';
+
+  @override
+  String get inviteCreate => 'Создать код';
+
+  @override
+  String get inviteShare => 'Поделиться';
+
+  @override
+  String inviteValidUntil(String date) {
+    return 'Действует до $date';
+  }
+
+  @override
+  String get inviteNone => 'Активных кодов нет.';
+
+  @override
+  String inviteLimitInfo(int used, int limit) {
+    return 'Активных кодов: $used из $limit';
+  }
+
+  @override
+  String get inviteUnlimited => 'Число активных кодов не ограничено.';
+
+  @override
+  String get inviteOffline => 'Нет соединения с сервером.';
+
+  @override
+  String get inviteCopied => 'Приглашение скопировано.';
+
+  @override
+  String inviteShareText(String code, String url, String date) {
+    return 'Приглашаю тебя в Hestia.\nКод приглашения: $code (действует до $date)\nСкачать приложение: $url';
+  }
 }

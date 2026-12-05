@@ -740,4 +740,43 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech.';
+
+  @override
+  String get invite => 'Pozvat';
+
+  @override
+  String get inviteIntro => 'Každý kód vytvoří jeden nový účet a platí 7 dní.';
+
+  @override
+  String get inviteCreate => 'Vytvořit kód';
+
+  @override
+  String get inviteShare => 'Sdílet';
+
+  @override
+  String inviteValidUntil(String date) {
+    return 'Platí do $date';
+  }
+
+  @override
+  String get inviteNone => 'Žádné aktivní kódy.';
+
+  @override
+  String inviteLimitInfo(int used, int limit) {
+    return 'Aktivní kódy: $used z $limit';
+  }
+
+  @override
+  String get inviteUnlimited => 'Počet aktivních kódů není omezen.';
+
+  @override
+  String get inviteOffline => 'Není spojení se serverem.';
+
+  @override
+  String get inviteCopied => 'Pozvánka zkopírována.';
+
+  @override
+  String inviteShareText(String code, String url, String date) {
+    return 'Zvu tě do Hestie.\nKód pozvánky: $code (platí do $date)\nStáhni si aplikaci: $url';
+  }
 }

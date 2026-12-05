@@ -312,5 +312,16 @@
   "acceptNewKey": "Aceptar nueva clave",
   "pausedNewKey": "La clave cambió, normalmente porque se reinstaló la aplicación. Los mensajes y llamadas están en pausa hasta que aceptes la nueva clave.",
   "signedInElsewhere": "Se inició sesión en tu cuenta desde otro dispositivo. Si no fuiste tú, alguien conoce tu contraseña: vuelve a entrar y avisa al dueño del servidor.",
-  "clockOutOfRange": "No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos."
+  "clockOutOfRange": "No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos.",
+  "invite": "Invitar",
+  "inviteIntro": "Cada código crea una cuenta nueva y es válido durante 7 días.",
+  "inviteCreate": "Crear código",
+  "inviteShare": "Compartir",
+  "inviteValidUntil": "Válido hasta el {date}",
+  "inviteNone": "No tienes códigos activos.",
+  "inviteLimitInfo": "Códigos activos: {used} de {limit}",
+  "inviteUnlimited": "Sin límite de códigos activos.",
+  "inviteOffline": "Sin conexión con el servidor.",
+  "inviteCopied": "Invitación copiada.",
+  "inviteShareText": "Te invito a Hestia.\nCódigo de invitación: {code} (válido hasta el {date})\nDescarga la aplicación: {url}"
 }

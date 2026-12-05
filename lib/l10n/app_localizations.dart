@@ -1439,6 +1439,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A message was not accepted: its date is out of range. Check the date and time on both phones.'**
   String get clockOutOfRange;
+
+  /// No description provided for @invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get invite;
+
+  /// No description provided for @inviteIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Each code registers one new account and works for 7 days.'**
+  String get inviteIntro;
+
+  /// No description provided for @inviteCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create code'**
+  String get inviteCreate;
+
+  /// No description provided for @inviteShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get inviteShare;
+
+  /// No description provided for @inviteValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String inviteValidUntil(String date);
+
+  /// No description provided for @inviteNone.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no active codes.'**
+  String get inviteNone;
+
+  /// No description provided for @inviteLimitInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Active codes: {used} of {limit}'**
+  String inviteLimitInfo(int used, int limit);
+
+  /// No description provided for @inviteUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit on active codes.'**
+  String get inviteUnlimited;
+
+  /// No description provided for @inviteOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No server connection.'**
+  String get inviteOffline;
+
+  /// No description provided for @inviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation copied.'**
+  String get inviteCopied;
+
+  /// No description provided for @inviteShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Join me on Hestia.\nInvite code: {code} (valid until {date})\nDownload the app: {url}'**
+  String inviteShareText(String code, String url, String date);
 }
 
 class _AppLocalizationsDelegate

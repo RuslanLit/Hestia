@@ -33,6 +33,19 @@ class SystemChannel {
     } catch (_) {}
   }
 
+  /// Opens the system share menu with [text]. False when there is none.
+  static Future<bool> shareText(String text) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return false;
+    }
+    try {
+      await _channel.invokeMethod<void>('shareText', {'text': text});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Keeps the screen on (true) or lets it sleep again (false).
   static Future<void> setKeepScreenOn(bool on) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
