@@ -763,4 +763,8 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get pausedNewKey =>
       'Klíč se změnil, obvykle po přeinstalaci aplikace. Zprávy a hovory jsou pozastaveny, dokud nový klíč nepřijmete.';
+
+  @override
+  String get signedInElsewhere =>
+      'Do vašeho účtu se někdo přihlásil na jiném zařízení. Pokud jste to nebyli vy, někdo zná vaše heslo: přihlaste se znovu a informujte vlastníka serveru.';
 }

@@ -245,6 +245,24 @@ test('a call answered on one device stops the other devices of the account', asy
   bobSecond.ws.close();
 });
 
+test('a password login on another device pushes a notice to the old one', async (ctx) => {
+  const { bob } = await ctx.pair();
+  bob.client.ws.close();
+  await sleep(200);
+  const before = pushes().length;
+  const other = await open();
+  other.send({
+    type: 'auth', nickname: bob.nickname, password: 'secret-password',
+    publicKey: fakeKey(), deviceId: crypto.randomUUID(), deviceName: 'test', platform: 'android',
+  });
+  await other.waitFor((m) => m.type === 'auth_ok', 'auth_ok on the new device');
+  await sleep(300);
+  const sent = pushes().slice(before).filter((p) => p.data?.type === 'new_login');
+  assert.strictEqual(sent.length, 1);
+  assert.deepStrictEqual(Object.keys(sent[0].data), ['type'], 'no names or ids in the push');
+  other.ws.close();
+});
+
 test('a repeated call_ended is relayed without errors', async (ctx) => {
   const { alice, bob } = await ctx.pair();
   alice.client.send({ type: 'call_offer_init', callId: 'call-x2', toUserId: bob.userId, video: false });

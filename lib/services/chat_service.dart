@@ -416,6 +416,7 @@ class ChatService extends ChangeNotifier {
 
   bool _isFatalAuthError(String message) =>
       message.contains('Saved session expired') ||
+      message.contains('Signed in on another device') ||
       message.contains('Account unavailable');
 
   /// Reconnects right away if the app has an account but no live connection.
@@ -1708,15 +1709,25 @@ class ChatService extends ChangeNotifier {
         notifyListeners();
         break;
       case 'session_revoked':
+        final revokedMessage = json['reason'] == 'new_login'
+            ? 'Signed in on another device.'
+            : 'This session was revoked.';
+        final pendingAuth = _authCompleter;
+        _authCompleter = null;
         await StorageService.instance.clearProfile(
           reason: 'server sent session_revoked',
         );
         profile = null;
         _cancelReconnect();
         disconnect();
-        _recordError('This session was revoked.');
-        onError?.call('This session was revoked.');
+        _recordError(revokedMessage);
         notifyListeners();
+        if (pendingAuth != null && !pendingAuth.isCompleted) {
+          // Rejected at login with a saved token: reported by the caller.
+          pendingAuth.completeError(revokedMessage);
+        } else {
+          onError?.call(revokedMessage);
+        }
         break;
       case 'logout_ok':
         break;

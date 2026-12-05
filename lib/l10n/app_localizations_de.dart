@@ -774,4 +774,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get pausedNewKey =>
       'Der Schlüssel hat sich geändert, meist nach einer Neuinstallation. Nachrichten und Anrufe pausieren, bis Sie den neuen Schlüssel akzeptieren.';
+
+  @override
+  String get signedInElsewhere =>
+      'Ihr Konto wurde auf einem anderen Gerät angemeldet. Falls Sie das nicht waren, kennt jemand Ihr Passwort: melden Sie sich erneut an und informieren Sie den Serverbetreiber.';
 }

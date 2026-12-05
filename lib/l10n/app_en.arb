@@ -355,5 +355,6 @@
   "yourFingerprint": "Your key",
   "contactFingerprint": "Contact's key",
   "acceptNewKey": "Accept new key",
-  "pausedNewKey": "The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key."
+  "pausedNewKey": "The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key.",
+  "signedInElsewhere": "Your account was signed in on another device. If that was not you, someone knows your password: sign in again and tell the server owner."
 }

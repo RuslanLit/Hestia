@@ -774,4 +774,8 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get pausedNewKey =>
       'La clave cambió, normalmente porque se reinstaló la aplicación. Los mensajes y llamadas están en pausa hasta que aceptes la nueva clave.';
+
+  @override
+  String get signedInElsewhere =>
+      'Se inició sesión en tu cuenta desde otro dispositivo. Si no fuiste tú, alguien conoce tu contraseña: vuelve a entrar y avisa al dueño del servidor.';
 }

@@ -463,8 +463,10 @@ class FirebasePushService implements PushService {
       }
       return;
     }
+    // Someone signed in to this account on another device.
+    final newLogin = message.data['type'] == 'new_login';
     final action = _actionFromRemoteMessage(message);
-    if (action == null) {
+    if (action == null && !newLogin) {
       return;
     }
     const android = AndroidInitializationSettings('@mipmap/launcher_icon');
@@ -499,6 +501,25 @@ class FirebasePushService implements PushService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(callChannel);
+    if (action == null) {
+      await _notifications.show(
+        id: 'new_login'.hashCode & 0x7fffffff,
+        title: 'Hestia',
+        body: l10n.signedInElsewhere,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _notificationChannelId,
+            l10n.pushSyncChannelName,
+            channelDescription: l10n.pushSyncChannelDescription,
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/launcher_icon',
+            styleInformation: BigTextStyleInformation(l10n.signedInElsewhere),
+          ),
+        ),
+      );
+      return;
+    }
     if (action.type == PushActionType.incomingCall) {
       await _showIncomingCallNotification(action);
       return;

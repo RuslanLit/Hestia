@@ -771,4 +771,8 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get pausedNewKey =>
       'Klucz się zmienił, zwykle po ponownej instalacji aplikacji. Wiadomości i połączenia są wstrzymane, dopóki nie zaakceptujesz nowego klucza.';
+
+  @override
+  String get signedInElsewhere =>
+      'Zalogowano się na Twoje konto na innym urządzeniu. Jeśli to nie Ty, ktoś zna Twoje hasło: zaloguj się ponownie i powiadom właściciela serwera.';
 }

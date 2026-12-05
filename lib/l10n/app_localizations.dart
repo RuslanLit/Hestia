@@ -1487,6 +1487,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key.'**
   String get pausedNewKey;
+
+  /// No description provided for @signedInElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was signed in on another device. If that was not you, someone knows your password: sign in again and tell the server owner.'**
+  String get signedInElsewhere;
 }
 
 class _AppLocalizationsDelegate

@@ -2297,6 +2297,28 @@ function logoutSession(ws) {
   ws.close();
 }
 
+// Disconnects every socket of the account (except the one logging in) and tells
+// the devices of the dropped sessions that someone signed in elsewhere. The
+// caller removes the sessions themselves.
+function endSessions(user, dropped, currentSocket) {
+  for (const client of allClientSockets()) {
+    if (client.userId === user.id && client !== currentSocket) {
+      send(client, { type: 'session_revoked', reason: 'new_login' });
+      // Nothing it still has in flight is handled.
+      client.revoked = true;
+      client.close();
+    }
+  }
+  for (const session of dropped) {
+    if (session.pushToken) {
+      sendFcmDataMessage(session.pushToken, { type: 'new_login' }).catch((error) => {
+        logWarn(`[push] new_login not sent: ${error.message}`);
+      });
+    }
+    logWarn(`[session] replaced by a new login userId=${shortId(user.id)} sessionId=${shortId(session.id)}`);
+  }
+}
+
 function auth(ws, msg) {
   if (!rateLimit(ws, 'auth_attempt', 20, 15 * 60 * 1000)) {
     return tooManyRequests(ws);
@@ -2314,14 +2336,19 @@ function auth(ws, msg) {
 
   if (requestedUserId && requestedToken) {
     const user = findUserById(requestedUserId);
-    const existingSession = user ? findSessionByToken(user, requestedToken) : null;
-    const legacyTokenAccepted = user && user.token === requestedToken;
-    if (!user || (!existingSession && !legacyTokenAccepted)) {
+    const session = user ? findSessionByToken(user, requestedToken) : null;
+    if (!user || !session) {
+      // One device per account: if the account has a session, this token was
+      // replaced by a later login.
+      const current = user ? ensureSessions(user)[0] : null;
       logWarn(
         `[auth] rejected reason=${!user ? 'unknown_user' : 'unknown_session'} ` +
         `userId=${shortId(requestedUserId)} deviceId=${shortId(msg.deviceId)} ` +
         `appVersion=${normalizeAppVersion(msg.appVersion) || 'unknown'}`,
       );
+      if (current) {
+        return send(ws, { type: 'session_revoked', reason: 'new_login' });
+      }
       return send(ws, {
         type: 'error',
         message: 'Saved session expired. Please log in again.',
@@ -2334,36 +2361,51 @@ function auth(ws, msg) {
         message: 'Account unavailable.',
       });
     }
+    // A token never changes the account key: that takes the password.
+    if (requestedPublicKey && user.publicKey && requestedPublicKey !== user.publicKey) {
+      logWarn(`[auth] rejected reason=token_with_other_key userId=${shortId(user.id)}`);
+      return send(ws, {
+        type: 'error',
+        message: 'Saved session expired. Please log in again.',
+      });
+    }
 
     let authDataChanged = false;
-
-    const session = existingSession || createSession(user, msg);
-    if (requestedPublicKey && user.publicKey !== requestedPublicKey) {
+    if (requestedPublicKey && !user.publicKey) {
       user.publicKey = requestedPublicKey;
       authDataChanged = true;
     }
-    if (existingSession) {
-      const now = Date.now();
-      const previous = session.lastActiveAt ? Date.parse(session.lastActiveAt) : 0;
-      if (!Number.isFinite(previous) || now - previous >= SESSION_TOUCH_INTERVAL_MS) {
-        const stamp = new Date(now).toISOString();
-        session.lastActiveAt = stamp;
-        session.lastSeenAt = stamp;
-        authDataChanged = true;
-      }
-      const appVersion = normalizeAppVersion(msg.appVersion || session.appVersion);
-      if (appVersion && session.appVersion !== appVersion) {
-        session.appVersion = appVersion;
-        authDataChanged = true;
-      }
-    } else {
+    const deviceId = String(msg.deviceId || '').trim();
+    if (deviceId && session.deviceId !== deviceId) {
+      // The session moved with a backup: the previous device is out, and the
+      // token it knows stops working.
+      endSessions(user, ensureSessions(user), ws);
+      Object.assign(session, {
+        deviceId,
+        token: createAuthToken(),
+        deviceName: String(msg.deviceName || 'Unknown device').trim() || 'Unknown device',
+        platform: String(msg.platform || 'unknown').trim() || 'unknown',
+        pushProvider: null,
+        pushToken: null,
+        pushTokenUpdatedAt: null,
+      });
+      user.sessions = [session];
+      authDataChanged = true;
+    }
+    const now = Date.now();
+    const previous = session.lastActiveAt ? Date.parse(session.lastActiveAt) : 0;
+    if (!Number.isFinite(previous) || now - previous >= SESSION_TOUCH_INTERVAL_MS) {
+      const stamp = new Date(now).toISOString();
+      session.lastActiveAt = stamp;
+      session.lastSeenAt = stamp;
+      authDataChanged = true;
+    }
+    const appVersion = normalizeAppVersion(msg.appVersion || session.appVersion);
+    if (appVersion && session.appVersion !== appVersion) {
+      session.appVersion = appVersion;
       authDataChanged = true;
     }
     if (authDataChanged) {
-      saveData();
-    }
-    if (legacyTokenAccepted) {
-      delete user.token;
       saveData();
     }
     ws.authMethod = 'token';
@@ -2420,7 +2462,15 @@ function auth(ws, msg) {
     });
   }
 
+  const previous = [...ensureSessions(user)];
   const session = createSession(user, msg);
+  // One device per account: a password login ends every other session.
+  endSessions(
+    user,
+    previous.filter((item) => item.deviceId !== session.deviceId),
+    ws,
+  );
+  user.sessions = [session];
   if (requestedPublicKey) {
     user.publicKey = requestedPublicKey;
   }
@@ -3516,6 +3566,7 @@ wss.on('connection', (ws, req) => {
   };
 
   ws.on('message', (raw) => {
+    if (ws.revoked) return;
     runSafely('websocket message', () => handleMessage(raw), () => {
       send(ws, { type: 'error', message: 'Invalid request' });
     });

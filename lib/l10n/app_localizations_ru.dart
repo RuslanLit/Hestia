@@ -766,4 +766,8 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pausedNewKey =>
       'Ключ изменился — обычно из-за переустановки приложения. Сообщения и звонки на паузе, пока вы не примете новый ключ.';
+
+  @override
+  String get signedInElsewhere =>
+      'В ваш аккаунт вошли с другого устройства. Если это были не вы, кто-то знает ваш пароль: войдите снова и сообщите владельцу сервера.';
 }
