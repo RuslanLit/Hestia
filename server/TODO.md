@@ -16,6 +16,7 @@
 
 - **Forward secrecy (ratchet).** One long-lived key per account: whoever gets it can read all traffic recorded before.
 - **Web version against a malicious server.** The server delivers the web client's code, so end-to-end encryption in the browser does not protect against the server itself. Tell users when the web version is offered.
+- **Weak key storage in the web version.** There "secure storage" is the browser's own storage, with the key that encrypts it kept next to the data: a script on the page or access to the browser profile gets the private key. Solve or tell users before the web version is offered.
 
 ## Next
 
