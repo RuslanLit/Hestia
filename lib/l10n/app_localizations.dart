@@ -969,7 +969,7 @@ abstract class AppLocalizations {
   /// No description provided for @trustKey.
   ///
   /// In en, this message translates to:
-  /// **'Trust key'**
+  /// **'Numbers match'**
   String get trustKey;
 
   /// No description provided for @trustNewKey.
@@ -1023,7 +1023,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyChangedWarning.
   ///
   /// In en, this message translates to:
-  /// **'Warning: this key changed. Compare the fingerprint before trusting it again.'**
+  /// **'Warning: this key changed. Compare the safety number again.'**
   String get keyChangedWarning;
 
   /// No description provided for @keyMissing.
@@ -1035,7 +1035,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyUntrusted.
   ///
   /// In en, this message translates to:
-  /// **'Compare this fingerprint with the other user, then trust it.'**
+  /// **'Compare the safety number with the one on the other person\'s phone, in person or by voice. If they match, confirm.'**
   String get keyUntrusted;
 
   /// No description provided for @noFingerprint.
@@ -1457,6 +1457,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The invite code is wrong, already used or expired'**
   String get inviteInvalid;
+
+  /// No description provided for @safetyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety number'**
+  String get safetyNumber;
+
+  /// No description provided for @yourFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your key'**
+  String get yourFingerprint;
+
+  /// No description provided for @contactFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact\'s key'**
+  String get contactFingerprint;
 }
 
 class _AppLocalizationsDelegate

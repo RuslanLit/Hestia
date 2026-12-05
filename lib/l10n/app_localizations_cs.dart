@@ -479,7 +479,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get verify => 'Ověřit';
 
   @override
-  String get trustKey => 'Důvěřovat klíči';
+  String get trustKey => 'Čísla se shodují';
 
   @override
   String get trustNewKey => 'Důvěřovat novému klíči';
@@ -508,14 +508,14 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get keyChangedWarning =>
-      'Upozornění: tento klíč se změnil. Před opětovnou důvěrou porovnejte otisk.';
+      'Pozor: klíč se změnil. Porovnejte bezpečnostní číslo znovu.';
 
   @override
   String get keyMissing => 'Tento uživatel zatím nezveřejnil šifrovací klíč.';
 
   @override
   String get keyUntrusted =>
-      'Porovnejte tento otisk s druhým uživatelem a potom klíči důvěřujte.';
+      'Porovnejte bezpečnostní číslo s číslem na telefonu druhé osoby: osobně nebo hlasem. Pokud se shoduje, potvrďte.';
 
   @override
   String get noFingerprint => 'Otisk není dostupný';
@@ -747,4 +747,13 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get inviteInvalid =>
       'Kód pozvánky je nesprávný, už použitý nebo prošlý';
+
+  @override
+  String get safetyNumber => 'Bezpečnostní číslo';
+
+  @override
+  String get yourFingerprint => 'Váš klíč';
+
+  @override
+  String get contactFingerprint => 'Klíč kontaktu';
 }

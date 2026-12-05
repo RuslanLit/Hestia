@@ -1314,11 +1314,22 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> trustPeerKey(String peerUserId, String peerNickname) async {
+  /// [shownPublicKey] is the key whose safety number the user compared. If the
+  /// server has reported another one meanwhile, nothing is trusted.
+  Future<void> trustPeerKey(
+    String peerUserId,
+    String peerNickname, {
+    required String? shownPublicKey,
+  }) async {
     final info = peerKeyInfo(peerUserId, peerNickname);
     final publicKey = info.publicKey;
     if (publicKey == null || publicKey.isEmpty) {
       throw Exception('$peerNickname has no encryption key yet.');
+    }
+    if (publicKey != shownPublicKey) {
+      throw Exception(
+        '$peerNickname encryption key changed. Verify the fingerprint before sending.',
+      );
     }
 
     await StorageService.instance.saveTrustedPeerPublicKey(
@@ -2124,7 +2135,8 @@ class ChatService extends ChangeNotifier {
       return false;
     }
     final encryptedText = await CryptoService.instance.encryptText(
-      plaintext: _encodeTextPayload(message.text, _storedMessageMetadata(message)),
+      plaintext:
+          _encodeTextPayload(message.text, _storedMessageMetadata(message)),
       recipientPublicKeyBase64: peerPublicKey,
     );
     await _markMessageStatus(messageId, MessageDeliveryStatus.sending);

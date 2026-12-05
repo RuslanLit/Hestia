@@ -243,7 +243,7 @@
   "peerKeyChangedCall": "La clave de cifrado de {name} cambió. Verifica la huella antes de llamar.",
   "peerNoEncryptionKey": "{name} aún no tiene clave de cifrado.",
   "encryptionKey": "Clave de cifrado",
-  "trustKey": "Confiar en la clave",
+  "trustKey": "Los números coinciden",
   "trustNewKey": "Confiar en la nueva clave",
   "removeTrust": "Quitar confianza",
   "verifiedEncryptionKey": "Clave de cifrado verificada",
@@ -252,9 +252,9 @@
   "verifyEncryptionKey": "Verificar clave de cifrado",
   "sendingBlockedKeyChanged": "El envío está bloqueado hasta que vuelvas a verificar este contacto.",
   "keyTrusted": "Esta clave es de confianza en este dispositivo.",
-  "keyChangedWarning": "Atención: esta clave cambió. Compara la huella antes de volver a confiar.",
+  "keyChangedWarning": "Atención: la clave ha cambiado. Compara de nuevo el número de seguridad.",
   "keyMissing": "Este usuario aún no ha publicado una clave de cifrado.",
-  "keyUntrusted": "Compara esta huella con la otra persona y luego confía en la clave.",
+  "keyUntrusted": "Compara el número de seguridad con el del teléfono de la otra persona, en persona o por voz. Si coincide, confirma.",
   "noFingerprint": "No hay huella disponible",
   "callFailed": "La llamada falló: {error}",
   "@callFailed": {
@@ -315,5 +315,8 @@
   "inviteCode": "Código de invitación",
   "inviteCodeHint": "Te lo da quien te ha invitado",
   "inviteRequired": "Para registrarte necesitas un código de invitación",
-  "inviteInvalid": "El código de invitación es incorrecto, ya se usó o ha caducado"
+  "inviteInvalid": "El código de invitación es incorrecto, ya se usó o ha caducado",
+  "safetyNumber": "Número de seguridad",
+  "yourFingerprint": "Tu clave",
+  "contactFingerprint": "Clave del contacto"
 }

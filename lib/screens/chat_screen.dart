@@ -1,19 +1,19 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:open_file/open_file.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../services/call_service.dart';
 import '../services/chat_service.dart';
+import '../services/crypto_service.dart';
 import '../services/local_data_service.dart';
 import '../services/micro_onboarding_service.dart';
 import '../services/retention_service.dart';
+import '../services/safety_number.dart';
 import '../widgets/app_background.dart';
 import '../widgets/micro_hint.dart';
 import '../widgets/motion.dart';
@@ -197,8 +197,8 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    final firstCall =
-        await RetentionService.instance.markSeen(RetentionMoment.firstCallStarted);
+    final firstCall = await RetentionService.instance
+        .markSeen(RetentionMoment.firstCallStarted);
     if (firstCall) {
       _chat.sendRetentionEvent(RetentionMoment.firstCallStarted);
     }
@@ -212,6 +212,15 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _showKeyInfo() async {
+    String? ownPublicKey;
+    try {
+      ownPublicKey = await CryptoService.instance.publicKeyBase64();
+    } catch (_) {
+      // Without our key there is no safety number, and nothing to confirm.
+    }
+    if (!mounted) {
+      return;
+    }
     final initialInfo =
         _chat.peerKeyInfo(widget.peerUserId, widget.peerNickname);
 
@@ -219,8 +228,12 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (context) => _KeyFingerprintDialog(
         initialInfo: initialInfo,
-        onTrust: () =>
-            _chat.trustPeerKey(widget.peerUserId, widget.peerNickname),
+        ownPublicKey: ownPublicKey,
+        onTrust: () => _chat.trustPeerKey(
+          widget.peerUserId,
+          widget.peerNickname,
+          shownPublicKey: initialInfo.publicKey,
+        ),
         onRemoveTrust: () => _chat.removePeerKeyTrust(widget.peerUserId),
       ),
     );
@@ -799,11 +812,13 @@ class _SendButton extends StatelessWidget {
 
 class _KeyFingerprintDialog extends StatefulWidget {
   final PeerKeyInfo initialInfo;
+  final String? ownPublicKey;
   final Future<void> Function() onTrust;
   final Future<void> Function() onRemoveTrust;
 
   const _KeyFingerprintDialog({
     required this.initialInfo,
+    required this.ownPublicKey,
     required this.onTrust,
     required this.onRemoveTrust,
   });
@@ -871,22 +886,18 @@ class _KeyFingerprintDialogState extends State<_KeyFingerprintDialog> {
   @override
   Widget build(BuildContext context) {
     final info = widget.initialInfo;
-    final canTrust = info.publicKey != null &&
-        info.state != PeerKeyTrustState.verified &&
-        !_busy;
-    final canRemoveTrust = info.state == PeerKeyTrustState.verified && !_busy;
-    final qrPayload = info.publicKey == null
+    final ownKey = widget.ownPublicKey;
+    final peerKey = info.publicKey;
+    final number = ownKey == null || peerKey == null
         ? null
-        : jsonEncode({
-            'type': 'HESTIA_KEY_V1',
-            'userId': info.userId,
-            'nickname': info.nickname,
-            'publicKey': info.publicKey,
-            'fingerprint': info.fingerprint,
-          });
+        : safetyNumber(ownKey, peerKey);
+    final canTrust =
+        number != null && info.state != PeerKeyTrustState.verified && !_busy;
+    final canRemoveTrust = info.state == PeerKeyTrustState.verified && !_busy;
 
     return AlertDialog(
       title: Text(context.l10n.encryptionKey),
+      scrollable: true,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: Column(
@@ -896,35 +907,28 @@ class _KeyFingerprintDialogState extends State<_KeyFingerprintDialog> {
             Text(info.nickname),
             const SizedBox(height: 12),
             Text(_statusText(info.state)),
-            const SizedBox(height: 16),
-            SelectableText(
-              info.fingerprint ?? context.l10n.noFingerprint,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-            if (qrPayload != null) ...[
+            if (number != null) ...[
               const SizedBox(height: 16),
-              Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: QrImageView(
-                      data: qrPayload,
-                      version: QrVersions.auto,
-                      size: 180,
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                    ),
-                  ),
+              Text(
+                context.l10n.safetyNumber,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              // Two rows of three groups: easy to read out loud.
+              SelectableText(
+                '${number.substring(0, 17)}\n${number.substring(18)}',
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 20,
+                  height: 1.5,
                 ),
               ),
             ],
+            if (ownKey != null)
+              _fingerprint(context.l10n.yourFingerprint,
+                  CryptoService.instance.fingerprintForPublicKey(ownKey)),
+            _fingerprint(context.l10n.contactFingerprint,
+                info.fingerprint ?? context.l10n.noFingerprint),
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(
@@ -962,6 +966,23 @@ class _KeyFingerprintDialogState extends State<_KeyFingerprintDialog> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _fingerprint(String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 4),
+          SelectableText(
+            value,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 

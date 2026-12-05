@@ -243,7 +243,7 @@
   "peerKeyChangedCall": "Šifrovací klíč uživatele {name} se změnil. Před hovorem ověřte otisk.",
   "peerNoEncryptionKey": "{name} zatím nemá šifrovací klíč.",
   "encryptionKey": "Šifrovací klíč",
-  "trustKey": "Důvěřovat klíči",
+  "trustKey": "Čísla se shodují",
   "trustNewKey": "Důvěřovat novému klíči",
   "removeTrust": "Odebrat důvěru",
   "verifiedEncryptionKey": "Ověřený šifrovací klíč",
@@ -252,9 +252,9 @@
   "verifyEncryptionKey": "Ověřit šifrovací klíč",
   "sendingBlockedKeyChanged": "Odesílání je zablokováno, dokud tento kontakt znovu neověříte.",
   "keyTrusted": "Tento klíč je na tomto zařízení důvěryhodný.",
-  "keyChangedWarning": "Upozornění: tento klíč se změnil. Před opětovnou důvěrou porovnejte otisk.",
+  "keyChangedWarning": "Pozor: klíč se změnil. Porovnejte bezpečnostní číslo znovu.",
   "keyMissing": "Tento uživatel zatím nezveřejnil šifrovací klíč.",
-  "keyUntrusted": "Porovnejte tento otisk s druhým uživatelem a potom klíči důvěřujte.",
+  "keyUntrusted": "Porovnejte bezpečnostní číslo s číslem na telefonu druhé osoby: osobně nebo hlasem. Pokud se shoduje, potvrďte.",
   "noFingerprint": "Otisk není dostupný",
   "callFailed": "Hovor selhal: {error}",
   "@callFailed": {
@@ -315,5 +315,8 @@
   "inviteCode": "Kód pozvánky",
   "inviteCodeHint": "Od toho, kdo vás pozval",
   "inviteRequired": "K registraci je potřeba kód pozvánky",
-  "inviteInvalid": "Kód pozvánky je nesprávný, už použitý nebo prošlý"
+  "inviteInvalid": "Kód pozvánky je nesprávný, už použitý nebo prošlý",
+  "safetyNumber": "Bezpečnostní číslo",
+  "yourFingerprint": "Váš klíč",
+  "contactFingerprint": "Klíč kontaktu"
 }

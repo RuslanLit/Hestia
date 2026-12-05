@@ -481,7 +481,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get verify => 'Перевірити';
 
   @override
-  String get trustKey => 'Довіряти ключу';
+  String get trustKey => 'Номери збігаються';
 
   @override
   String get trustNewKey => 'Довіряти новому ключу';
@@ -510,14 +510,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get keyChangedWarning =>
-      'Увага: цей ключ змінився. Порівняйте відбиток перед довірою.';
+      'Увага: ключ змінився. Порівняйте номер безпеки знову.';
 
   @override
   String get keyMissing => 'Цей користувач ще не опублікував ключ шифрування.';
 
   @override
   String get keyUntrusted =>
-      'Порівняйте відбиток зі співрозмовником, потім довіртеся ключу.';
+      'Порівняйте номер безпеки з номером на телефоні співрозмовника: під час зустрічі або голосом. Якщо збігається — підтвердьте.';
 
   @override
   String get noFingerprint => 'Відбиток недоступний';
@@ -749,4 +749,13 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get inviteInvalid =>
       'Код запрошення неправильний, уже використаний або прострочений';
+
+  @override
+  String get safetyNumber => 'Номер безпеки';
+
+  @override
+  String get yourFingerprint => 'Ваш ключ';
+
+  @override
+  String get contactFingerprint => 'Ключ співрозмовника';
 }

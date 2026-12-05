@@ -488,7 +488,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get verify => 'Prüfen';
 
   @override
-  String get trustKey => 'Schlüssel vertrauen';
+  String get trustKey => 'Nummern stimmen überein';
 
   @override
   String get trustNewKey => 'Neuem Schlüssel vertrauen';
@@ -517,7 +517,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get keyChangedWarning =>
-      'Achtung: Dieser Schlüssel hat sich geändert. Vergleiche den Fingerabdruck, bevor du ihm erneut vertraust.';
+      'Achtung: Der Schlüssel hat sich geändert. Vergleichen Sie die Sicherheitsnummer erneut.';
 
   @override
   String get keyMissing =>
@@ -525,7 +525,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get keyUntrusted =>
-      'Vergleiche diesen Fingerabdruck mit der anderen Person und vertraue dann dem Schlüssel.';
+      'Vergleichen Sie die Sicherheitsnummer mit der auf dem Telefon der anderen Person, persönlich oder per Stimme. Stimmt sie überein, bestätigen Sie.';
 
   @override
   String get noFingerprint => 'Kein Fingerabdruck verfügbar';
@@ -758,4 +758,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get inviteInvalid =>
       'Der Einladungscode ist falsch, schon benutzt oder abgelaufen';
+
+  @override
+  String get safetyNumber => 'Sicherheitsnummer';
+
+  @override
+  String get yourFingerprint => 'Ihr Schlüssel';
+
+  @override
+  String get contactFingerprint => 'Schlüssel des Kontakts';
 }

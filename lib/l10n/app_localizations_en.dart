@@ -478,7 +478,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verify => 'Verify';
 
   @override
-  String get trustKey => 'Trust key';
+  String get trustKey => 'Numbers match';
 
   @override
   String get trustNewKey => 'Trust new key';
@@ -507,14 +507,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyChangedWarning =>
-      'Warning: this key changed. Compare the fingerprint before trusting it again.';
+      'Warning: this key changed. Compare the safety number again.';
 
   @override
   String get keyMissing => 'This user has not published an encryption key yet.';
 
   @override
   String get keyUntrusted =>
-      'Compare this fingerprint with the other user, then trust it.';
+      'Compare the safety number with the one on the other person\'s phone, in person or by voice. If they match, confirm.';
 
   @override
   String get noFingerprint => 'No fingerprint available';
@@ -745,4 +745,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get inviteInvalid =>
       'The invite code is wrong, already used or expired';
+
+  @override
+  String get safetyNumber => 'Safety number';
+
+  @override
+  String get yourFingerprint => 'Your key';
+
+  @override
+  String get contactFingerprint => 'Contact\'s key';
 }

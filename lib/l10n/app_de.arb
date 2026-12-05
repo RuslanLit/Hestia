@@ -243,7 +243,7 @@
   "peerKeyChangedCall": "Der Verschlüsselungsschlüssel von {name} hat sich geändert. Prüfe den Fingerabdruck vor dem Anruf.",
   "peerNoEncryptionKey": "{name} hat noch keinen Verschlüsselungsschlüssel.",
   "encryptionKey": "Verschlüsselungsschlüssel",
-  "trustKey": "Schlüssel vertrauen",
+  "trustKey": "Nummern stimmen überein",
   "trustNewKey": "Neuem Schlüssel vertrauen",
   "removeTrust": "Vertrauen entfernen",
   "verifiedEncryptionKey": "Verifizierter Verschlüsselungsschlüssel",
@@ -252,9 +252,9 @@
   "verifyEncryptionKey": "Verschlüsselungsschlüssel prüfen",
   "sendingBlockedKeyChanged": "Senden ist blockiert, bis du diesen Kontakt erneut verifizierst.",
   "keyTrusted": "Diesem Schlüssel wird auf diesem Gerät vertraut.",
-  "keyChangedWarning": "Achtung: Dieser Schlüssel hat sich geändert. Vergleiche den Fingerabdruck, bevor du ihm erneut vertraust.",
+  "keyChangedWarning": "Achtung: Der Schlüssel hat sich geändert. Vergleichen Sie die Sicherheitsnummer erneut.",
   "keyMissing": "Dieser Benutzer hat noch keinen Verschlüsselungsschlüssel veröffentlicht.",
-  "keyUntrusted": "Vergleiche diesen Fingerabdruck mit der anderen Person und vertraue dann dem Schlüssel.",
+  "keyUntrusted": "Vergleichen Sie die Sicherheitsnummer mit der auf dem Telefon der anderen Person, persönlich oder per Stimme. Stimmt sie überein, bestätigen Sie.",
   "noFingerprint": "Kein Fingerabdruck verfügbar",
   "callFailed": "Anruf fehlgeschlagen: {error}",
   "@callFailed": {
@@ -315,5 +315,8 @@
   "inviteCode": "Einladungscode",
   "inviteCodeHint": "Von der Person, die dich eingeladen hat",
   "inviteRequired": "Zur Registrierung ist ein Einladungscode nötig",
-  "inviteInvalid": "Der Einladungscode ist falsch, schon benutzt oder abgelaufen"
+  "inviteInvalid": "Der Einladungscode ist falsch, schon benutzt oder abgelaufen",
+  "safetyNumber": "Sicherheitsnummer",
+  "yourFingerprint": "Ihr Schlüssel",
+  "contactFingerprint": "Schlüssel des Kontakts"
 }

@@ -487,7 +487,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get verify => 'Verificar';
 
   @override
-  String get trustKey => 'Confiar en la clave';
+  String get trustKey => 'Los números coinciden';
 
   @override
   String get trustNewKey => 'Confiar en la nueva clave';
@@ -516,7 +516,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get keyChangedWarning =>
-      'Atención: esta clave cambió. Compara la huella antes de volver a confiar.';
+      'Atención: la clave ha cambiado. Compara de nuevo el número de seguridad.';
 
   @override
   String get keyMissing =>
@@ -524,7 +524,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get keyUntrusted =>
-      'Compara esta huella con la otra persona y luego confía en la clave.';
+      'Compara el número de seguridad con el del teléfono de la otra persona, en persona o por voz. Si coincide, confirma.';
 
   @override
   String get noFingerprint => 'No hay huella disponible';
@@ -758,4 +758,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get inviteInvalid =>
       'El código de invitación es incorrecto, ya se usó o ha caducado';
+
+  @override
+  String get safetyNumber => 'Número de seguridad';
+
+  @override
+  String get yourFingerprint => 'Tu clave';
+
+  @override
+  String get contactFingerprint => 'Clave del contacto';
 }

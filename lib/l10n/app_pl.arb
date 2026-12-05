@@ -241,7 +241,7 @@
   "peerKeyChangedCall": "Klucz szyfrowania użytkownika {name} zmienił się. Sprawdź odcisk przed połączeniem.",
   "peerNoEncryptionKey": "{name} nie ma jeszcze klucza szyfrowania.",
   "encryptionKey": "Klucz szyfrowania",
-  "trustKey": "Zaufaj kluczowi",
+  "trustKey": "Numery się zgadzają",
   "trustNewKey": "Zaufaj nowemu kluczowi",
   "removeTrust": "Usuń zaufanie",
   "verifiedEncryptionKey": "Zweryfikowany klucz szyfrowania",
@@ -250,9 +250,9 @@
   "verifyEncryptionKey": "Zweryfikuj klucz szyfrowania",
   "sendingBlockedKeyChanged": "Wysyłanie jest zablokowane, dopóki ponownie nie zweryfikujesz tego kontaktu.",
   "keyTrusted": "Ten klucz jest zaufany na tym urządzeniu.",
-  "keyChangedWarning": "Uwaga: ten klucz się zmienił. Porównaj odcisk przed ponownym zaufaniem.",
+  "keyChangedWarning": "Uwaga: klucz się zmienił. Porównaj numer bezpieczeństwa ponownie.",
   "keyMissing": "Ten użytkownik nie opublikował jeszcze klucza szyfrowania.",
-  "keyUntrusted": "Porównaj ten odcisk z drugą osobą, a potem zaufaj kluczowi.",
+  "keyUntrusted": "Porównaj numer bezpieczeństwa z numerem na telefonie rozmówcy: osobiście lub głosem. Jeśli się zgadza, potwierdź.",
   "noFingerprint": "Brak odcisku",
   "callFailed": "Połączenie nie powiodło się: {error}",
   "@callFailed": {
@@ -313,5 +313,8 @@
   "inviteCode": "Kod zaproszenia",
   "inviteCodeHint": "Od osoby, która Cię zaprosiła",
   "inviteRequired": "Do rejestracji potrzebny jest kod zaproszenia",
-  "inviteInvalid": "Kod zaproszenia jest błędny, wykorzystany lub wygasł"
+  "inviteInvalid": "Kod zaproszenia jest błędny, wykorzystany lub wygasł",
+  "safetyNumber": "Numer bezpieczeństwa",
+  "yourFingerprint": "Twój klucz",
+  "contactFingerprint": "Klucz rozmówcy"
 }

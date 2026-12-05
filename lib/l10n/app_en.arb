@@ -248,7 +248,7 @@
   },
   "encryptionKey": "Encryption key",
   "verify": "Verify",
-  "trustKey": "Trust key",
+  "trustKey": "Numbers match",
   "trustNewKey": "Trust new key",
   "removeTrust": "Remove trust",
   "verifiedEncryptionKey": "Verified encryption key",
@@ -257,9 +257,9 @@
   "verifyEncryptionKey": "Verify encryption key",
   "sendingBlockedKeyChanged": "Sending is blocked until you verify this contact again.",
   "keyTrusted": "This key is trusted on this device.",
-  "keyChangedWarning": "Warning: this key changed. Compare the fingerprint before trusting it again.",
+  "keyChangedWarning": "Warning: this key changed. Compare the safety number again.",
   "keyMissing": "This user has not published an encryption key yet.",
-  "keyUntrusted": "Compare this fingerprint with the other user, then trust it.",
+  "keyUntrusted": "Compare the safety number with the one on the other person's phone, in person or by voice. If they match, confirm.",
   "noFingerprint": "No fingerprint available",
   "audioCall": "Audio call",
   "videoCall": "Video call",
@@ -350,5 +350,8 @@
   "inviteCode": "Invite code",
   "inviteCodeHint": "From the person who invited you",
   "inviteRequired": "An invite code is required to register",
-  "inviteInvalid": "The invite code is wrong, already used or expired"
+  "inviteInvalid": "The invite code is wrong, already used or expired",
+  "safetyNumber": "Safety number",
+  "yourFingerprint": "Your key",
+  "contactFingerprint": "Contact's key"
 }
