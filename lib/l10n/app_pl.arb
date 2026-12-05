@@ -46,6 +46,8 @@
   "videoCall": "Połączenie wideo",
   "incomingCall": "Połączenie przychodzące",
   "voiceCall": "Połączenie głosowe",
+  "callConnecting": "Łączenie...",
+  "callInProgress": "Trwa połączenie",
   "calling": "Dzwonienie...",
   "connected": "Połączono",
   "endCall": "Zakończ",

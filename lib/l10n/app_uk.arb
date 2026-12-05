@@ -150,6 +150,8 @@
   "videoCall": "Відеодзвінок",
   "callFailed": "Дзвінок не вдався: {error}",
   "anotherCallActive": "Інший дзвінок уже активний",
+  "callConnecting": "З’єднання...",
+  "callInProgress": "Триває дзвінок",
   "calling": "Виклик...",
   "connected": "З'єднано",
   "muteCall": "Вимкнути мікрофон",

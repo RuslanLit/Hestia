@@ -512,10 +512,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get calling => 'Dzwonienie...';
 
   @override
-  String get callConnecting => 'Connecting...';
+  String get callConnecting => 'Łączenie...';
 
   @override
-  String get callInProgress => 'Call in progress';
+  String get callInProgress => 'Trwa połączenie';
 
   @override
   String get connected => 'Połączono';

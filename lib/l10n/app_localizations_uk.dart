@@ -507,10 +507,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get calling => 'Виклик...';
 
   @override
-  String get callConnecting => 'Connecting...';
+  String get callConnecting => 'З’єднання...';
 
   @override
-  String get callInProgress => 'Call in progress';
+  String get callInProgress => 'Триває дзвінок';
 
   @override
   String get connected => 'З\'єднано';
