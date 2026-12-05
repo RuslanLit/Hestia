@@ -108,7 +108,6 @@ class _ChatScreenState extends State<ChatScreen> {
       final firstMessage = await RetentionService.instance
           .markSeen(RetentionMoment.firstMessageSent);
       if (firstMessage && mounted) {
-        _chat.sendRetentionEvent(RetentionMoment.firstMessageSent);
         showHestiaSnackBar(
           context,
           context.l10n.retentionFirstMessageSent,
@@ -197,11 +196,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    final firstCall = await RetentionService.instance
-        .markSeen(RetentionMoment.firstCallStarted);
-    if (firstCall) {
-      _chat.sendRetentionEvent(RetentionMoment.firstCallStarted);
-    }
+    await RetentionService.instance.markSeen(RetentionMoment.firstCallStarted);
     if (!mounted) {
       return;
     }

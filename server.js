@@ -212,7 +212,7 @@ function logWarn(message) {
 }
 
 function logDebug(message) {
-  if (LOG_LEVEL !== 'silent') {
+  if (LOG_LEVEL === 'debug') {
     console.log(`${logStamp()}${message}`);
   }
 }
@@ -1162,75 +1162,6 @@ function currentSessionFor(ws) {
   return ensureSessions(user).find((session) => session.id === ws.sessionId) || null;
 }
 
-const RETENTION_EVENTS = new Set([
-  'user_registered',
-  'first_contact_added',
-  'first_message_sent',
-  'first_message_received',
-  'call_started',
-  'call_received',
-  'reply_received',
-]);
-
-function ensureRetentionState(user) {
-  if (!user.retentionState || typeof user.retentionState !== 'object') {
-    user.retentionState = {};
-  }
-  return user.retentionState;
-}
-
-function recordRetentionEvent(userId, event, metadata = {}) {
-  if (!RETENTION_EVENTS.has(event)) {
-    return false;
-  }
-  const user = findUserById(userId);
-  if (!user) {
-    return false;
-  }
-  const state = ensureRetentionState(user);
-  const now = new Date().toISOString();
-  let firstEvent = false;
-
-  if (!state[event]) {
-    state[event] = now;
-    firstEvent = true;
-  }
-  state.lastActiveAt = now;
-
-  if (event === 'first_contact_added') {
-    state.hasContacts = true;
-  } else if (event === 'first_message_sent') {
-    state.hasSentMessage = true;
-  } else if (event === 'first_message_received' || event === 'reply_received') {
-    state.hasReceivedMessage = true;
-  }
-
-  if (firstEvent) {
-    data.retentionEvents.push({
-      id: uuidv4(),
-      userId,
-      event,
-      createdAt: now,
-      metadata: {
-        source: String(metadata.source || 'server').slice(0, 32),
-      },
-    });
-    if (data.retentionEvents.length > 5000) {
-      data.retentionEvents = data.retentionEvents.slice(-5000);
-    }
-  }
-  saveData();
-  return firstEvent;
-}
-
-function touchRetentionActivity(userId) {
-  const user = findUserById(userId);
-  if (!user) {
-    return;
-  }
-  ensureRetentionState(user).lastActiveAt = new Date().toISOString();
-}
-
 // Short ids for the log: enough to tell users apart, no tokens ever.
 function shortId(value) {
   return String(value || 'none').slice(0, 8);
@@ -1787,7 +1718,6 @@ function touchSession(ws) {
   const stamp = new Date(now).toISOString();
   currentSession.lastActiveAt = stamp;
   currentSession.lastSeenAt = stamp;
-  touchRetentionActivity(ws.userId);
   saveData();
 }
 
@@ -1856,14 +1786,6 @@ function removePushToken(ws, msg) {
   sendSessions(ws);
 }
 
-function handleRetentionEvent(ws, msg) {
-  const event = String(msg.event || '').trim();
-  if (!RETENTION_EVENTS.has(event)) {
-    return;
-  }
-  recordRetentionEvent(ws.userId, event, { source: 'client' });
-}
-
 function getCallOffer(ws, msg) {
   const callId = String(msg.callId || '').trim();
   const offer = callId ? pendingCallOffers.get(callId) : null;
@@ -1906,7 +1828,6 @@ function pushPayloadForCall(signal) {
     type: 'incoming_call',
     callId: String(signal?.callId || ''),
     fromUserId: String(signal?.fromUserId || ''),
-    fromUsername: String(signal?.fromNickname || signal?.fromUsername || ''),
     callType: signal?.video ? 'video' : 'audio',
   };
 }
@@ -2194,12 +2115,6 @@ function acceptContactRequest(ws, msg) {
     username: fromUser?.nickname || request.fromUsername || '',
     status: 'active',
     createdAt: new Date().toISOString(),
-  });
-  recordRetentionEvent(request.fromUserId, 'first_contact_added', {
-    source: 'contact_request',
-  });
-  recordRetentionEvent(request.toUserId, 'first_contact_added', {
-    source: 'contact_request',
   });
   saveData();
 
@@ -2551,7 +2466,6 @@ function register(ws, msg) {
 
   users.push(user);
   const session = createSession(user, msg);
-  recordRetentionEvent(user.id, 'user_registered', { source: 'register' });
   saveData();
   // the code is already marked as used: write the account at once
   flushData();
@@ -2655,8 +2569,6 @@ function relayMessage(ws, msg) {
   };
 
   logDebug(`[debug] message relay accepted sender=${sender.id} to=${recipient.id}`);
-  recordRetentionEvent(sender.id, 'first_message_sent', { source: 'message' });
-  recordRetentionEvent(recipient.id, 'first_message_received', { source: 'message' });
   pendingDeliveries.set(payload.id, {
     senderUserId: sender.id,
     blobId: payload.attachment?.blobId || null,
@@ -2782,7 +2694,6 @@ function relayCallSignal(ws, msg) {
         type: 'call_cancelled',
         callId,
         fromUserId: sender.id,
-        fromUsername: sender.nickname,
       });
       logDebug(`[debug] call cancelled before answer sender=${sender.id} to=${recipient.id} callId=${callId}`);
     }
@@ -2806,8 +2717,6 @@ function relayCallSignal(ws, msg) {
   };
 
   if (msg.type === 'call_offer_init') {
-    recordRetentionEvent(sender.id, 'call_started', { source: 'call' });
-    recordRetentionEvent(recipient.id, 'call_received', { source: 'call' });
     pendingCallOffers.set(callId, {
       toUserId: recipient.id,
       fromUserId: sender.id,
@@ -2852,7 +2761,6 @@ function relayCallSignal(ws, msg) {
         type: 'call_cancelled',
         callId,
         fromUserId: sender.id,
-        fromUsername: sender.nickname,
       });
     }
   }
@@ -3530,10 +3438,6 @@ wss.on('connection', (ws, req) => {
 
     if (msg.type === 'remove_push_token') {
       return removePushToken(ws, msg);
-    }
-
-    if (msg.type === 'retention_event') {
-      return handleRetentionEvent(ws, msg);
     }
 
     if (msg.type === 'get_call_offer') {

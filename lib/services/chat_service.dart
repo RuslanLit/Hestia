@@ -309,7 +309,6 @@ class ChatService extends ChangeNotifier {
 
     await _authCompleter!.future;
     await RetentionService.instance.markSeen(RetentionMoment.userRegistered);
-    sendRetentionEvent(RetentionMoment.userRegistered);
     await requestUsers();
     return profile!;
   }
@@ -601,22 +600,6 @@ class ChatService extends ChangeNotifier {
       return;
     }
     _send({'type': 'get_sessions'});
-  }
-
-  void sendRetentionEvent(RetentionMoment moment) {
-    if (profile == null) {
-      return;
-    }
-    final event = switch (moment) {
-      RetentionMoment.userRegistered => 'user_registered',
-      RetentionMoment.firstContactAdded => 'first_contact_added',
-      RetentionMoment.firstMessageSent => 'first_message_sent',
-      RetentionMoment.firstMessageReceived => 'first_message_received',
-      RetentionMoment.firstCallStarted => 'call_started',
-      RetentionMoment.callReceived => 'call_received',
-      RetentionMoment.replyReceived => 'reply_received',
-    };
-    _send({'type': 'retention_event', 'event': event});
   }
 
   bool _isCallAction(PushAction action) =>
@@ -1589,11 +1572,7 @@ class ChatService extends ChangeNotifier {
           });
           return;
         }
-        final firstCallReceived = await RetentionService.instance
-            .markSeen(RetentionMoment.callReceived);
-        if (firstCallReceived) {
-          sendRetentionEvent(RetentionMoment.callReceived);
-        }
+        await RetentionService.instance.markSeen(RetentionMoment.callReceived);
       }
       if (sealedCallTypes.contains(type)) {
         final opened = await _openCallSignal(json);
@@ -1948,17 +1927,11 @@ class ChatService extends ChangeNotifier {
     await ReplayGuard.instance.record(fromUserId, messageId, sentAt);
     final firstReceived = await RetentionService.instance
         .markSeen(RetentionMoment.firstMessageReceived);
-    if (firstReceived) {
-      sendRetentionEvent(RetentionMoment.firstMessageReceived);
-    } else {
+    if (!firstReceived) {
       await RetentionService.instance.updateState(hasReceivedMessage: true);
     }
     if (message.replyToSenderId == profile.userId) {
-      final firstReply = await RetentionService.instance
-          .markSeen(RetentionMoment.replyReceived);
-      if (firstReply) {
-        sendRetentionEvent(RetentionMoment.replyReceived);
-      }
+      await RetentionService.instance.markSeen(RetentionMoment.replyReceived);
     }
     _unreadCounts[message.conversationId] =
         (_unreadCounts[message.conversationId] ?? 0) + 1;

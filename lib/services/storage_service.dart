@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_diagnostics.dart';
+import 'peer_names.dart';
 import '../models/models.dart';
 
 class StorageService {
@@ -103,6 +104,7 @@ class StorageService {
     await _removeSecure(_keyPublicKey);
     _authToken = null;
     _publicKey = null;
+    await PeerNames.clear();
   }
 
   bool get hasSeenOnboarding => _prefs.getBool(_keyOnboardingSeen) ?? false;

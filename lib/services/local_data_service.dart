@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
+import 'peer_names.dart';
 import 'web_large_storage_stub.dart'
     if (dart.library.html) 'web_large_storage_web.dart';
 
@@ -108,6 +109,9 @@ class LocalDataService {
 
   Future<void> saveContacts(List<Contact> contacts) async {
     await _saveList(_contactsKey, 'contacts.json', contacts);
+    await PeerNames.save({
+      for (final contact in contacts) contact.peerUserId: contact.username,
+    });
   }
 
   Future<List<ContactRequest>> loadContactRequests() async {

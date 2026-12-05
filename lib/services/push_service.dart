@@ -13,6 +13,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../build_info.dart';
 import 'auth_diagnostics.dart';
+import 'peer_names.dart';
 import 'background_call_reject.dart';
 import 'call_action_bridge.dart';
 import 'locale_service.dart';
@@ -433,6 +434,25 @@ class FirebasePushService implements PushService {
     await _storePendingAction(action);
   }
 
+  /// Fills in the name of a call push from the local contacts.
+  @visibleForTesting
+  static Future<PushAction?> withCallerName(PushAction? action) async {
+    final callerId = action?.fromUserId;
+    if (action == null ||
+        callerId == null ||
+        (action.type != PushActionType.incomingCall &&
+            action.type != PushActionType.callCancelled)) {
+      return action;
+    }
+    return PushAction(
+      type: action.type,
+      requestId: action.requestId,
+      fromUserId: callerId,
+      fromUsername: await PeerNames.nameFor(callerId),
+      video: action.video,
+    );
+  }
+
   static Future<void> storePendingAction(PushAction action) async {
     final prefs = await SharedPreferences.getInstance();
     final rawItems = prefs.getStringList(_pendingPushActionsKey) ?? <String>[];
@@ -465,7 +485,7 @@ class FirebasePushService implements PushService {
     }
     // Someone signed in to this account on another device.
     final newLogin = message.data['type'] == 'new_login';
-    final action = _actionFromRemoteMessage(message);
+    final action = await withCallerName(_actionFromRemoteMessage(message));
     if (action == null && !newLogin) {
       return;
     }

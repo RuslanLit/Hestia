@@ -263,6 +263,20 @@ test('a password login on another device pushes a notice to the old one', async 
   other.ws.close();
 });
 
+test('pushes about a call carry no names', async (ctx) => {
+  const { alice, bob } = await ctx.pair();
+  bob.client.ws.close();
+  await sleep(200);
+  const before = pushes().length;
+  alice.client.send({ type: 'call_offer_init', callId: 'call-n1', toUserId: bob.userId, video: false });
+  await sleep(250);
+  alice.client.send({ type: 'call_ended', callId: 'call-n1', toUserId: bob.userId });
+  await sleep(250);
+  const sent = pushes().slice(before);
+  assert.deepStrictEqual(sent.map((p) => p.data.type), ['incoming_call', 'call_cancelled']);
+  assert.ok(!JSON.stringify(sent.map((p) => p.data)).includes(alice.nickname));
+});
+
 test('a repeated call_ended is relayed without errors', async (ctx) => {
   const { alice, bob } = await ctx.pair();
   alice.client.send({ type: 'call_offer_init', callId: 'call-x2', toUserId: bob.userId, video: false });

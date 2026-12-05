@@ -425,6 +425,23 @@ test('one device per account: a new login ends the old session and its key', asy
   } finally { server.child.kill(); }
 });
 
+test('by default the log does not say who talks to whom, and no analytics are kept', async () => {
+  const server = await startServer();
+  try {
+    const a = await register(server, '203.0.113.71');
+    const b = await register(server, '203.0.113.72');
+    await contacts(a, b);
+    a.client.ws.send(JSON.stringify({ type: 'message', id: 'quiet-1', toUserId: b.userId, text: 'HESTIA_TEXT_V2:x' }));
+    await waitFor(b.client, (m) => m.type === 'new_message', 'message');
+    await sleep(400);
+    const lines = server.log.split('\n').filter((l) => l.includes(a.userId) && l.includes(b.userId));
+    assert.deepStrictEqual(lines, []);
+    const db = new Database(path.join(server.tmp, 'test.sqlite'), { readonly: true });
+    assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM retention_events').get().n, 0);
+    db.close();
+  } finally { server.child.kill(); }
+});
+
 (async () => {
   let failed = 0;
   for (const { name, fn } of tests) {

@@ -135,6 +135,12 @@ Renewal (daily check by cronie):
 **Home network:** the router does not loop the public address back, so inside
 the home Wi-Fi `https://hestiachat.site` does not open.
 
+## Privacy defaults
+
+- Keep `LOG_LEVEL=info`: only `debug` writes who messages or calls whom. Do not leave `debug` on.
+- `nginx.conf` has no access log for `/ws` and file transfers; the landing page log and `error_log` stay (errors still include client addresses).
+- This server and the app must be updated together: the encrypted message format is V2 and old apps are refused.
+
 ## Update the backend
 
     rsync -a --relative server.js storage scripts/invite.js package.json package-lock.json phone:hestia/app/

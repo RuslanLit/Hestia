@@ -2296,7 +2296,6 @@ class _RequestsTab extends StatelessWidget {
                     await chat.acceptContactRequest(request.id);
                     final firstContact = await RetentionService.instance
                         .markSeen(RetentionMoment.firstContactAdded);
-                    chat.sendRetentionEvent(RetentionMoment.firstContactAdded);
                     if (!context.mounted || !firstContact) {
                       return;
                     }
