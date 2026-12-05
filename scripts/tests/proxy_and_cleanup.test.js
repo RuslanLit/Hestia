@@ -404,23 +404,22 @@ test('one device per account: a new login ends the old session and its key', asy
     assert.strictEqual(stale.reply.type, 'session_revoked');
     assert.strictEqual(stale.reply.reason, 'new_login');
 
-    // Restoring a backup on another phone: same token and key, new device. The
-    // session moves, the key stays, the previous phone is disconnected.
-    const moved = await connect({
-      type: 'auth', userId: second.reply.userId, authToken: second.reply.authToken,
-      publicKey: keyB, deviceId: 'phone-3',
-    });
-    assert.strictEqual(moved.reply.type, 'auth_ok');
-    assert.strictEqual(moved.reply.publicKey, keyB);
-    assert.notStrictEqual(moved.reply.authToken, second.reply.authToken);
-    await waitFor(second.client, (m) => m.type === 'session_revoked', 'previous phone told');
-    const reused = await connect({
-      type: 'auth', userId: second.reply.userId, authToken: second.reply.authToken,
-      publicKey: keyB, deviceId: 'phone-2',
-    });
-    assert.strictEqual(reused.reply.type, 'session_revoked');
-    const list = await waitFor(moved.client, (m) => m.type === 'sessions', 'sessions');
+    // The token on another device (a copied backup) is refused, with or
+    // without a device id, and the signed-in phone stays.
+    const token = { type: 'auth', userId: second.reply.userId, authToken: second.reply.authToken, publicKey: keyB };
+    for (const deviceId of ['phone-3', undefined]) {
+      assert.strictEqual((await connect({ ...token, deviceId })).reply.type, 'error');
+    }
+    assert.ok(!second.client.received.some((m) => m.type === 'session_revoked'));
+    const same = await connect({ ...token, deviceId: 'phone-2' });
+    assert.strictEqual(same.reply.type, 'auth_ok');
+    const list = await waitFor(same.client, (m) => m.type === 'sessions', 'sessions');
     assert.strictEqual(list.sessions.length, 1);
+    // Restored backup: the password signs in, with the key from the backup.
+    const restored = await connect({ type: 'auth', ...account, publicKey: keyB, deviceId: 'phone-3' });
+    assert.strictEqual(restored.reply.type, 'auth_ok');
+    assert.strictEqual(restored.reply.publicKey, keyB);
+    await waitFor(same.client, (m) => m.type === 'session_revoked', 'previous phone told');
     sockets.forEach((client) => client.ws.close());
   } finally { server.child.kill(); }
 });

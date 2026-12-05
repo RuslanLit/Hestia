@@ -779,4 +779,11 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.';
+
+  @override
+  String get restoreFromBackup => 'Przywróć z kopii';
+
+  @override
+  String get backupRestoredSignIn =>
+      'Kopia przywrócona. Teraz zaloguj się hasłem konta.';
 }

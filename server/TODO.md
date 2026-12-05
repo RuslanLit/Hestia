@@ -16,5 +16,10 @@
 
 - **Forward secrecy (ratchet).** One long-lived key per account: whoever gets it can read all traffic recorded before.
 - **Web version against a malicious server.** The server delivers the web client's code, so end-to-end encryption in the browser does not protect against the server itself. Tell users when the web version is offered.
-- **No password change.** A user who gets "signed in on another device" cannot lock the other person out; add password change that ends other sessions.
+
+## Next
+
+1. **Password change (next task).** A user who gets "signed in on another device" cannot lock the other person out; changing the password must end other sessions.
+2. **Say when a call cannot be verified.** An SDP that fails the check is only dropped and the call hangs until the timeout; show an error and end the call.
+3. **Tell the sender about a time rejection.** A message refused because of its date is reported only to the recipient; the sender may see it as sent.
 

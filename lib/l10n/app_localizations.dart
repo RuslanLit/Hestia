@@ -1499,6 +1499,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A message was not accepted: its date is out of range. Check the date and time on both phones.'**
   String get clockOutOfRange;
+
+  /// No description provided for @restoreFromBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get restoreFromBackup;
+
+  /// No description provided for @backupRestoredSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored. Now sign in with your account password.'**
+  String get backupRestoredSignIn;
 }
 
 class _AppLocalizationsDelegate

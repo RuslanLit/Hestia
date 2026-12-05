@@ -81,7 +81,9 @@ class BackupService {
       'format': _format,
       'exportedAt': DateTime.now().toIso8601String(),
       'serverUrl': AppConfig.serverInput,
-      'profile': profile.toJson(),
+      // No session token: a backup gives the key, signing in takes the
+      // account password.
+      'profile': {'userId': profile.userId, 'nickname': profile.nickname},
       'cryptoIdentity': await CryptoService.instance.exportIdentityForBackup(),
       'trustedPeerKeys': StorageService.instance.exportTrustedPeerKeys(),
       'pinnedPeerKeys': StorageService.instance.exportPinnedPeerKeys(),
@@ -151,7 +153,6 @@ class BackupService {
       Map<String, dynamic>.from(payload['profile'] as Map),
     );
     await AppConfig.setServerInput(payload['serverUrl'] as String? ?? '');
-    await StorageService.instance.saveProfile(profile);
     await CryptoService.instance.importIdentityFromBackup(
       Map<String, dynamic>.from(payload['cryptoIdentity'] as Map),
     );

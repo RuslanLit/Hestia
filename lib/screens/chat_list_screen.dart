@@ -1492,7 +1492,7 @@ class _BackupDialogState extends State<_BackupDialog> {
   }
 
   Future<void> _import() async {
-    final backupImported = context.l10n.backupImported;
+    final backupImported = context.l10n.backupRestoredSignIn;
     await _run(() async {
       await ChatService.instance.importEncryptedBackup(_passphraseCtrl.text);
       return backupImported;

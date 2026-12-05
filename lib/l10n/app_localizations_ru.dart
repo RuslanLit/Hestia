@@ -774,4 +774,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Сообщение не принято: его дата вне допустимых пределов. Проверьте дату и время на обоих телефонах.';
+
+  @override
+  String get restoreFromBackup => 'Восстановить из копии';
+
+  @override
+  String get backupRestoredSignIn =>
+      'Копия восстановлена. Теперь войдите с паролем аккаунта.';
 }

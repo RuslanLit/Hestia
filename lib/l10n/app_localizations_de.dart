@@ -782,4 +782,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Eine Nachricht wurde nicht angenommen: Ihr Datum liegt außerhalb des Bereichs. Prüfen Sie Datum und Uhrzeit auf beiden Telefonen.';
+
+  @override
+  String get restoreFromBackup => 'Aus Backup wiederherstellen';
+
+  @override
+  String get backupRestoredSignIn =>
+      'Backup wiederhergestellt. Melden Sie sich jetzt mit Ihrem Kontopasswort an.';
 }

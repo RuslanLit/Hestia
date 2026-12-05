@@ -2276,6 +2276,15 @@ function auth(ws, msg) {
         message: 'Account unavailable.',
       });
     }
+    // A token works only on the device it was issued to; moving to another
+    // one (a restored backup, a copied token) takes the password.
+    if (String(msg.deviceId || '').trim() !== session.deviceId) {
+      logWarn(`[auth] rejected reason=token_from_other_device userId=${shortId(user.id)}`);
+      return send(ws, {
+        type: 'error',
+        message: 'Saved session expired. Please log in again.',
+      });
+    }
     // A token never changes the account key: that takes the password.
     if (requestedPublicKey && user.publicKey && requestedPublicKey !== user.publicKey) {
       logWarn(`[auth] rejected reason=token_with_other_key userId=${shortId(user.id)}`);
@@ -2288,23 +2297,6 @@ function auth(ws, msg) {
     let authDataChanged = false;
     if (requestedPublicKey && !user.publicKey) {
       user.publicKey = requestedPublicKey;
-      authDataChanged = true;
-    }
-    const deviceId = String(msg.deviceId || '').trim();
-    if (deviceId && session.deviceId !== deviceId) {
-      // The session moved with a backup: the previous device is out, and the
-      // token it knows stops working.
-      endSessions(user, ensureSessions(user), ws);
-      Object.assign(session, {
-        deviceId,
-        token: createAuthToken(),
-        deviceName: String(msg.deviceName || 'Unknown device').trim() || 'Unknown device',
-        platform: String(msg.platform || 'unknown').trim() || 'unknown',
-        pushProvider: null,
-        pushToken: null,
-        pushTokenUpdatedAt: null,
-      });
-      user.sessions = [session];
       authDataChanged = true;
     }
     const now = Date.now();

@@ -769,4 +769,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'A message was not accepted: its date is out of range. Check the date and time on both phones.';
+
+  @override
+  String get restoreFromBackup => 'Restore from backup';
+
+  @override
+  String get backupRestoredSignIn =>
+      'Backup restored. Now sign in with your account password.';
 }

@@ -320,5 +320,7 @@
   "acceptNewKey": "Zaakceptuj nowy klucz",
   "pausedNewKey": "Klucz się zmienił, zwykle po ponownej instalacji aplikacji. Wiadomości i połączenia są wstrzymane, dopóki nie zaakceptujesz nowego klucza.",
   "signedInElsewhere": "Zalogowano się na Twoje konto na innym urządzeniu. Jeśli to nie Ty, ktoś zna Twoje hasło: zaloguj się ponownie i powiadom właściciela serwera.",
-  "clockOutOfRange": "Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach."
+  "clockOutOfRange": "Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.",
+  "restoreFromBackup": "Przywróć z kopii",
+  "backupRestoredSignIn": "Kopia przywrócona. Teraz zaloguj się hasłem konta."
 }

@@ -771,4 +771,11 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech.';
+
+  @override
+  String get restoreFromBackup => 'Obnovit ze zálohy';
+
+  @override
+  String get backupRestoredSignIn =>
+      'Záloha obnovena. Nyní se přihlaste heslem účtu.';
 }

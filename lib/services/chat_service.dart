@@ -1238,11 +1238,16 @@ class ChatService extends ChangeNotifier {
     return BackupService.instance.exportEncryptedBackup(passphrase);
   }
 
-  Future<void> importEncryptedBackup(String passphrase) async {
-    final restoredProfile =
+  /// Restores the key, contacts and history. It does not sign in: the account
+  /// password is asked for next, and logging in with it keeps the restored key.
+  /// Returns the nickname of the backed up account.
+  Future<String> importEncryptedBackup(String passphrase) async {
+    final restored =
         await BackupService.instance.importEncryptedBackup(passphrase);
-    await _activateProfile(restoredProfile);
-    await connectWithProfile(restoredProfile);
+    if (profile != null) {
+      await logoutCurrentSession();
+    }
+    return restored.nickname;
   }
 
   PeerKeyInfo peerKeyInfo(String peerUserId, String peerNickname) {

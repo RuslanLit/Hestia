@@ -227,22 +227,22 @@ test('contact request: push only when the recipient app is not on screen', async
   assert.strictEqual(pushes().length - before2, 0);
 });
 
-test('a call answered on one device stops the other devices of the account', async (ctx) => {
+test('a login on another device while a call rings cuts the old one off', async (ctx) => {
   const { alice, bob } = await ctx.pair();
-  const bobSecond = await reconnect(bob);
   alice.client.send({ type: 'call_offer_init', callId: 'call-x1', toUserId: bob.userId, video: false });
-  await bob.client.waitFor((m) => m.type === 'call_offer_init', 'offer on device 1');
-  await bobSecond.waitFor((m) => m.type === 'call_offer_init', 'offer on device 2');
-  const before = pushes().length;
+  await bob.client.waitFor((m) => m.type === 'call_offer_init', 'offer on the old device');
+  const other = await open();
+  other.send({
+    type: 'auth', nickname: bob.nickname, password: 'secret-password',
+    publicKey: fakeKey(), deviceId: crypto.randomUUID(), deviceName: 'test', platform: 'android',
+  });
+  await other.waitFor((m) => m.type === 'auth_ok', 'auth_ok on the new device');
+  await bob.client.waitFor((m) => m.type === 'session_revoked', 'old device told');
   bob.client.send({ type: 'call_accepted', callId: 'call-x1', toUserId: alice.userId });
-  await alice.client.waitFor((m) => m.type === 'call_accepted', 'accepted reaches the caller');
-  const note = await bobSecond.waitFor((m) => m.type === 'call_handled_elsewhere', 'handled elsewhere');
-  assert.strictEqual(note.callId, 'call-x1');
-  assert.ok(!bob.client.received.some((m) => m.type === 'call_handled_elsewhere'),
-    'the device that answered is not told');
-  await sleep(200);
-  assert.ok(pushes().slice(before).some((p) => p.data?.type === 'call_answered_elsewhere'));
-  bobSecond.ws.close();
+  await sleep(300);
+  assert.ok(!alice.client.received.some((m) => m.type === 'call_accepted'),
+    'the old device can no longer answer');
+  other.ws.close();
 });
 
 test('a password login on another device pushes a notice to the old one', async (ctx) => {
