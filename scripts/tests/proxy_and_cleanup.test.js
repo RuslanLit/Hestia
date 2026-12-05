@@ -354,6 +354,25 @@ test('an off-curve public key is refused at registration and at both logins', as
   } finally { server.child.kill(); }
 });
 
+test('call SDP and ICE are relayed only sealed', async () => {
+  const server = await startServer();
+  try {
+    const a = await register(server, '203.0.113.61');
+    const b = await register(server, '203.0.113.62');
+    await contacts(a, b);
+    const send = (message) => a.client.ws.send(JSON.stringify({
+      callId: 'call-1', toUserId: b.userId, ...message,
+    }));
+    send({ type: 'call_sdp_offer', sdp: 'v=0 plain' });
+    await waitFor(a.client, (m) => m.type === 'call_unavailable', 'plain SDP refused');
+    send({ type: 'call_sdp_offer', sealed: 'HESTIA_TEXT_V1:abc', sdp: 'v=0 plain', candidate: 'x' });
+    const relayed = await waitFor(b.client, (m) => m.type === 'call_sdp_offer', 'sealed offer');
+    assert.strictEqual(relayed.sealed, 'HESTIA_TEXT_V1:abc');
+    assert.strictEqual(relayed.sdp, undefined);
+    assert.strictEqual(relayed.candidate, undefined);
+  } finally { server.child.kill(); }
+});
+
 (async () => {
   let failed = 0;
   for (const { name, fn } of tests) {

@@ -80,8 +80,10 @@ const WS_PREAUTH_MAX_BYTES = Number(process.env.WS_PREAUTH_MAX_BYTES || 64 * 102
 // keeps NAT mappings alive. 0 disables it.
 const WS_PING_INTERVAL_MS = Number(process.env.WS_PING_INTERVAL_MS || 30 * 1000);
 const MAX_TEXT_BYTES = Number(process.env.MAX_TEXT_BYTES || 64 * 1024);
-const MAX_CALL_SDP_BYTES = Number(process.env.MAX_CALL_SDP_BYTES || 128 * 1024);
-const MAX_CALL_ICE_BYTES = Number(process.env.MAX_CALL_ICE_BYTES || 8 * 1024);
+// Sealed (end-to-end encrypted) SDP and ICE; the envelope is about 1.8x larger
+// than its content.
+const MAX_CALL_SDP_BYTES = Number(process.env.MAX_CALL_SDP_BYTES || 256 * 1024);
+const MAX_CALL_ICE_BYTES = Number(process.env.MAX_CALL_ICE_BYTES || 16 * 1024);
 const MAX_PUBLIC_KEY_BYTES = Number(process.env.MAX_PUBLIC_KEY_BYTES || 256);
 // A session expires after this long WITHOUT activity (lastActiveAt), not this
 // long after it was created. SESSION_MAX_AGE_MS is the old name of the same
@@ -2682,13 +2684,18 @@ function relayCallSignal(ws, msg) {
   if (!callId || callId.length > 80) {
     return callUnavailable('invalid_call_id');
   }
-  if ((msg.type === 'call_sdp_offer' || msg.type === 'call_sdp_answer') &&
-      boundedString(msg.sdp, MAX_CALL_SDP_BYTES) === null) {
-    return callUnavailable('sdp_too_large');
-  }
-  if (msg.type === 'call_ice' &&
-      boundedString(msg.candidate, MAX_CALL_ICE_BYTES) === null) {
-    return callUnavailable('ice_too_large');
+  const sealedLimit = {
+    call_sdp_offer: MAX_CALL_SDP_BYTES,
+    call_sdp_answer: MAX_CALL_SDP_BYTES,
+    call_ice: MAX_CALL_ICE_BYTES,
+  }[msg.type];
+  if (sealedLimit !== undefined) {
+    if (typeof msg.sealed !== 'string' || !msg.sealed.startsWith('HESTIA_TEXT_V1:')) {
+      return callUnavailable('not_sealed');
+    }
+    if (boundedString(msg.sealed, sealedLimit) === null) {
+      return callUnavailable('signal_too_large');
+    }
   }
 
   const sender = findUserById(ws.userId);
@@ -2738,8 +2745,11 @@ function relayCallSignal(ws, msg) {
   const signal = {
     ...msg,
     callId,
-    sdp: typeof msg.sdp === 'string' ? msg.sdp : undefined,
-    candidate: typeof msg.candidate === 'string' ? msg.candidate : undefined,
+    // Readable call data is never relayed.
+    sdp: undefined,
+    candidate: undefined,
+    sdpMid: undefined,
+    sdpMLineIndex: undefined,
     fromUserId: sender.id,
     fromNickname: sender.nickname,
     senderPublicKey: sender.publicKey || null,

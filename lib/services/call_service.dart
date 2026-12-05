@@ -153,6 +153,8 @@ class CallService {
 
   /// The other side of the call that is ringing or in progress.
   String? get currentPeerId => incomingCall?.fromUserId ?? _remotePeerId;
+
+  String? get activeCallId => _activeCallId;
   void Function(String)? onError;
 
   static const _defaultIceServers = [

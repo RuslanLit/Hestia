@@ -18,6 +18,7 @@ import 'backup_service.dart';
 import 'call_log.dart';
 import 'call_service.dart';
 import 'crypto_service.dart';
+import 'call_sealing.dart';
 import 'diagnostic_service.dart';
 import 'key_trust.dart';
 import 'local_data_service.dart';
@@ -34,6 +35,8 @@ enum ServerConnectionStatus {
 }
 
 class ChatService extends ChangeNotifier {
+  Future<void> _outgoingCallSignals = Future.value();
+
   ChatService._();
   static final ChatService instance = ChatService._();
 
@@ -1365,6 +1368,51 @@ class ChatService extends ChangeNotifier {
     _onPeerKeyAccepted();
   }
 
+  Future<void> _sendCallSignal(Map<String, dynamic> message) async {
+    if (!sealedCallTypes.contains(message['type'])) {
+      _send(message);
+      return;
+    }
+    final peerUserId = message['toUserId'] as String? ?? '';
+    final peerPublicKey = _callPeerKey(peerUserId);
+    if (peerPublicKey == null) {
+      DiagnosticService.instance.log(
+        'call signal not sent type=${message['type']} reason=peer_key',
+      );
+      return;
+    }
+    _send(await sealCallSignal(message, peerPublicKey));
+  }
+
+  /// Only signals of the current call, from its other side, sealed with the
+  /// key we hold for that contact, get through.
+  Future<Map<String, dynamic>?> _openCallSignal(
+    Map<String, dynamic> signal,
+  ) async {
+    final fromUserId = signal['fromUserId'] as String? ?? '';
+    final calls = CallService.instance;
+    final peerPublicKey = _callPeerKey(fromUserId);
+    final opened = peerPublicKey == null ||
+            fromUserId != calls.currentPeerId ||
+            signal['callId'] != calls.activeCallId
+        ? null
+        : await openCallSignal(signal, peerPublicKey);
+    if (opened == null) {
+      DiagnosticService.instance.log(
+        'call signal rejected type=${signal['type']} from=${_shortId(fromUserId)}',
+      );
+    }
+    return opened;
+  }
+
+  /// The contact's accepted key, or null while it is unknown or changed.
+  String? _callPeerKey(String peerUserId) {
+    if (peerKeyInfo(peerUserId, '').state == PeerKeyTrustState.changed) {
+      return null;
+    }
+    return _expectedSenderKey(peerUserId);
+  }
+
   /// The key a message or call from [peerUserId] must come with: the verified
   /// or pinned one. Only for a contact never seen before, the server's.
   String? _expectedSenderKey(String peerUserId) {
@@ -1532,6 +1580,13 @@ class ChatService extends ChangeNotifier {
         if (firstCallReceived) {
           sendRetentionEvent(RetentionMoment.callReceived);
         }
+      }
+      if (sealedCallTypes.contains(type)) {
+        final opened = await _openCallSignal(json);
+        if (opened != null) {
+          await CallService.instance.handleSignal(opened);
+        }
+        return;
       }
       await CallService.instance.handleSignal(json);
       return;
@@ -2464,7 +2519,15 @@ class ChatService extends ChangeNotifier {
     CallService.instance.sendSignal = (message) {
       message['fromUserId'] = user.userId;
       message['fromNickname'] = user.nickname;
-      _send(message);
+      // One after another: sealing takes time, and "ended" must not overtake
+      // the signals before it.
+      _outgoingCallSignals = _outgoingCallSignals
+          .then((_) => _sendCallSignal(message))
+          .catchError((Object error) {
+        DiagnosticService.instance.log(
+          'call signal not sent type=${message['type']} (${error.runtimeType})',
+        );
+      });
     };
     _contacts
       ..clear()
