@@ -158,42 +158,6 @@ class StorageService {
     await _prefs.remove('$_trustedPeerPrefix$peerUserId');
   }
 
-  Map<String, String> exportTrustedPeerKeys() =>
-      _exportPeerKeys(_trustedPeerPrefix);
-
-  Map<String, String> exportPinnedPeerKeys() =>
-      _exportPeerKeys(_pinnedPeerPrefix);
-
-  Future<void> importTrustedPeerKeys(Map<String, dynamic> keys) =>
-      _importPeerKeys(_trustedPeerPrefix, keys);
-
-  Future<void> importPinnedPeerKeys(Map<String, dynamic> keys) =>
-      _importPeerKeys(_pinnedPeerPrefix, keys);
-
-  Map<String, String> _exportPeerKeys(String prefix) {
-    final result = <String, String>{};
-    for (final key in _prefs.getKeys()) {
-      if (!key.startsWith(prefix)) {
-        continue;
-      }
-      final peerUserId = key.substring(prefix.length);
-      final publicKey = _prefs.getString(key);
-      if (peerUserId.isNotEmpty && publicKey != null) {
-        result[peerUserId] = publicKey;
-      }
-    }
-    return result;
-  }
-
-  Future<void> _importPeerKeys(String prefix, Map<String, dynamic> keys) async {
-    for (final entry in keys.entries) {
-      final publicKey = entry.value;
-      if (publicKey is String && publicKey.isNotEmpty) {
-        await _prefs.setString('$prefix${entry.key}', publicKey);
-      }
-    }
-  }
-
   Future<String?> _readSecureWithMigration(String key) async {
     final secureValue = await AuthDiagnostics.readSecureRetrying(
       _secureStorage,

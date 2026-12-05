@@ -14,7 +14,6 @@ import '../config.dart';
 import '../models/models.dart';
 import 'attachment_policy.dart';
 import 'auth_diagnostics.dart';
-import 'backup_service.dart';
 import 'call_log.dart';
 import 'call_service.dart';
 import 'crypto_service.dart';
@@ -1234,22 +1233,6 @@ class ChatService extends ChangeNotifier {
     return LocalDataService.instance.exportAttachment(attachment);
   }
 
-  Future<String?> exportEncryptedBackup(String passphrase) {
-    return BackupService.instance.exportEncryptedBackup(passphrase);
-  }
-
-  /// Restores the key, contacts and history. It does not sign in: the account
-  /// password is asked for next, and logging in with it keeps the restored key.
-  /// Returns the nickname of the backed up account.
-  Future<String> importEncryptedBackup(String passphrase) async {
-    final restored =
-        await BackupService.instance.importEncryptedBackup(passphrase);
-    if (profile != null) {
-      await logoutCurrentSession();
-    }
-    return restored.nickname;
-  }
-
   PeerKeyInfo peerKeyInfo(String peerUserId, String peerNickname) {
     final publicKey = _publicKeyForPeer(peerUserId);
     if (publicKey == null || publicKey.isEmpty) {
@@ -1535,6 +1518,10 @@ class ChatService extends ChangeNotifier {
       onError?.call(error.toString());
     }
   }
+
+  /// Feeds a server message in, as the socket would.
+  @visibleForTesting
+  Future<void> handleServerMessage(String raw) => _handleRaw(raw);
 
   Future<void> _handleRaw(dynamic raw) async {
     Map<String, dynamic> json;

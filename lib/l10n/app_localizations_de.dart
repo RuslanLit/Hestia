@@ -152,9 +152,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get privacy => 'Datenschutz';
 
   @override
-  String get backup => 'Backup';
-
-  @override
   String get devices => 'Geräte';
 
   @override
@@ -286,36 +283,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Für mich löschen';
-
-  @override
-  String get backupWarning =>
-      'Backups werden lokal verschlüsselt. Bewahre das Passwort gut auf: Ohne es kann das Backup nicht wiederhergestellt werden.';
-
-  @override
-  String get backupPassword => 'Backup-Passwort';
-
-  @override
-  String get confirmBackupPassword => 'Passwort für Export bestätigen';
-
-  @override
-  String get backupPasswordsDoNotMatch =>
-      'Backup-Passwörter stimmen nicht überein.';
-
-  @override
-  String get backupExportCancelled => 'Backup-Export abgebrochen.';
-
-  @override
-  String get backupSaved => 'Backup gespeichert.';
-
-  @override
-  String get backupImported =>
-      'Backup importiert. Lokale Daten wurden wiederhergestellt.';
-
-  @override
-  String get import => 'Importieren';
-
-  @override
-  String get export => 'Exportieren';
 
   @override
   String get noSessionData => 'Noch keine Sitzungsdaten.';
@@ -782,11 +749,4 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Eine Nachricht wurde nicht angenommen: Ihr Datum liegt außerhalb des Bereichs. Prüfen Sie Datum und Uhrzeit auf beiden Telefonen.';
-
-  @override
-  String get restoreFromBackup => 'Aus Backup wiederherstellen';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Backup wiederhergestellt. Melden Sie sich jetzt mit Ihrem Kontopasswort an.';
 }

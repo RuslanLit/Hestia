@@ -128,7 +128,7 @@ void main() {
           call: call,
         );
 
-    test('a call entry survives JSON (backup and local storage)', () {
+    test('a call entry survives JSON (local storage)', () {
       final json = message(const CallRecord(
         outgoing: true,
         video: true,

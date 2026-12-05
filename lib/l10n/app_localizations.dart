@@ -390,12 +390,6 @@ abstract class AppLocalizations {
   /// **'Privacy'**
   String get privacy;
 
-  /// No description provided for @backup.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup'**
-  String get backup;
-
   /// No description provided for @devices.
   ///
   /// In en, this message translates to:
@@ -635,60 +629,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete for me'**
   String get deleteForMe;
-
-  /// No description provided for @backupWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Backups are encrypted locally. Keep the password safe: without it the backup cannot be restored.'**
-  String get backupWarning;
-
-  /// No description provided for @backupPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup password'**
-  String get backupPassword;
-
-  /// No description provided for @confirmBackupPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm password for export'**
-  String get confirmBackupPassword;
-
-  /// No description provided for @backupPasswordsDoNotMatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup passwords do not match.'**
-  String get backupPasswordsDoNotMatch;
-
-  /// No description provided for @backupExportCancelled.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup export cancelled.'**
-  String get backupExportCancelled;
-
-  /// No description provided for @backupSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup saved.'**
-  String get backupSaved;
-
-  /// No description provided for @backupImported.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup imported. Local data was restored.'**
-  String get backupImported;
-
-  /// No description provided for @import.
-  ///
-  /// In en, this message translates to:
-  /// **'Import'**
-  String get import;
-
-  /// No description provided for @export.
-  ///
-  /// In en, this message translates to:
-  /// **'Export'**
-  String get export;
 
   /// No description provided for @noSessionData.
   ///
@@ -1499,18 +1439,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A message was not accepted: its date is out of range. Check the date and time on both phones.'**
   String get clockOutOfRange;
-
-  /// No description provided for @restoreFromBackup.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore from backup'**
-  String get restoreFromBackup;
-
-  /// No description provided for @backupRestoredSignIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup restored. Now sign in with your account password.'**
-  String get backupRestoredSignIn;
 }
 
 class _AppLocalizationsDelegate

@@ -152,9 +152,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get privacy => 'Soukromí';
 
   @override
-  String get backup => 'Záloha';
-
-  @override
   String get devices => 'Zařízení';
 
   @override
@@ -283,34 +280,6 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Smazat u mě';
-
-  @override
-  String get backupWarning =>
-      'Zálohy jsou šifrované lokálně. Heslo si bezpečně uložte: bez něj zálohu nelze obnovit.';
-
-  @override
-  String get backupPassword => 'Heslo zálohy';
-
-  @override
-  String get confirmBackupPassword => 'Potvrďte heslo pro export';
-
-  @override
-  String get backupPasswordsDoNotMatch => 'Hesla zálohy se neshodují.';
-
-  @override
-  String get backupExportCancelled => 'Export zálohy byl zrušen.';
-
-  @override
-  String get backupSaved => 'Záloha uložena.';
-
-  @override
-  String get backupImported => 'Záloha importována. Místní data byla obnovena.';
-
-  @override
-  String get import => 'Importovat';
-
-  @override
-  String get export => 'Exportovat';
 
   @override
   String get noSessionData => 'Zatím žádná data o relacích.';
@@ -771,11 +740,4 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech.';
-
-  @override
-  String get restoreFromBackup => 'Obnovit ze zálohy';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Záloha obnovena. Nyní se přihlaste heslem účtu.';
 }

@@ -578,7 +578,6 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
                                   key: const ValueKey('login'),
                                   onLogin: _login,
                                   onRegister: _register,
-                                  onRestore: _chat.importEncryptedBackup,
                                   initialRegisterMode: _initialRegisterMode,
                                 ),
             ),

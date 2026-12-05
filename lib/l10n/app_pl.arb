@@ -32,7 +32,6 @@
   "requests": "Prośby",
   "addContact": "Dodaj kontakt",
   "privacy": "Prywatność",
-  "backup": "Kopia zapasowa",
   "devices": "Urządzenia",
   "everyone": "Wszyscy",
   "message": "Wiadomość",
@@ -130,15 +129,6 @@
   "unpin": "Odepnij",
   "archive": "Archiwizuj",
   "deleteForMe": "Usuń u mnie",
-  "backupWarning": "Kopie zapasowe są szyfrowane lokalnie. Zachowaj hasło: bez niego nie da się przywrócić kopii.",
-  "backupPassword": "Hasło kopii zapasowej",
-  "confirmBackupPassword": "Potwierdź hasło eksportu",
-  "backupPasswordsDoNotMatch": "Hasła kopii zapasowej nie są zgodne.",
-  "backupExportCancelled": "Eksport kopii zapasowej anulowany.",
-  "backupSaved": "Kopia zapasowa zapisana.",
-  "backupImported": "Kopia zapasowa zaimportowana. Dane lokalne zostały przywrócone.",
-  "import": "Importuj",
-  "export": "Eksportuj",
   "noSessionData": "Brak danych sesji.",
   "unknownActivity": "Nieznana aktywność",
   "lastActive": "Ostatnia aktywność {time}",
@@ -320,7 +310,5 @@
   "acceptNewKey": "Zaakceptuj nowy klucz",
   "pausedNewKey": "Klucz się zmienił, zwykle po ponownej instalacji aplikacji. Wiadomości i połączenia są wstrzymane, dopóki nie zaakceptujesz nowego klucza.",
   "signedInElsewhere": "Zalogowano się na Twoje konto na innym urządzeniu. Jeśli to nie Ty, ktoś zna Twoje hasło: zaloguj się ponownie i powiadom właściciela serwera.",
-  "clockOutOfRange": "Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.",
-  "restoreFromBackup": "Przywróć z kopii",
-  "backupRestoredSignIn": "Kopia przywrócona. Teraz zaloguj się hasłem konta."
+  "clockOutOfRange": "Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach."
 }

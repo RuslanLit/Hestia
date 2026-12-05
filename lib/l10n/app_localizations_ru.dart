@@ -152,9 +152,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get privacy => 'Приватность';
 
   @override
-  String get backup => 'Резервная копия';
-
-  @override
   String get devices => 'Устройства';
 
   @override
@@ -283,36 +280,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Удалить у меня';
-
-  @override
-  String get backupWarning =>
-      'Резервные копии шифруются локально. Сохраните пароль: без него восстановление невозможно.';
-
-  @override
-  String get backupPassword => 'Пароль резервной копии';
-
-  @override
-  String get confirmBackupPassword => 'Подтвердите пароль для экспорта';
-
-  @override
-  String get backupPasswordsDoNotMatch =>
-      'Пароли резервной копии не совпадают.';
-
-  @override
-  String get backupExportCancelled => 'Экспорт резервной копии отменен.';
-
-  @override
-  String get backupSaved => 'Резервная копия сохранена.';
-
-  @override
-  String get backupImported =>
-      'Резервная копия импортирована. Локальные данные восстановлены.';
-
-  @override
-  String get import => 'Импорт';
-
-  @override
-  String get export => 'Экспорт';
 
   @override
   String get noSessionData => 'Данных о сессиях пока нет.';
@@ -774,11 +741,4 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Сообщение не принято: его дата вне допустимых пределов. Проверьте дату и время на обоих телефонах.';
-
-  @override
-  String get restoreFromBackup => 'Восстановить из копии';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Копия восстановлена. Теперь войдите с паролем аккаунта.';
 }

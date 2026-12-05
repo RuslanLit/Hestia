@@ -70,8 +70,6 @@ Experimental features:
 
 Hidden or disabled features:
 
-- Backup UI is implemented behind `AppConfig.enableBackupUi`, currently
-  disabled.
 - QR key verification is represented by `AppConfig.enableKeyQrVerification`,
   currently disabled.
 - Non-Android push, local notifications, foreground services, and update

@@ -54,7 +54,6 @@
   "requests": "Requests",
   "addContact": "Add contact",
   "privacy": "Privacy",
-  "backup": "Backup",
   "devices": "Devices",
   "allowUsernameSearch": "Allow username search",
   "messagesFrom": "Messages from",
@@ -109,15 +108,6 @@
   "unpin": "Unpin",
   "archive": "Archive",
   "deleteForMe": "Delete for me",
-  "backupWarning": "Backups are encrypted locally. Keep the password safe: without it the backup cannot be restored.",
-  "backupPassword": "Backup password",
-  "confirmBackupPassword": "Confirm password for export",
-  "backupPasswordsDoNotMatch": "Backup passwords do not match.",
-  "backupExportCancelled": "Backup export cancelled.",
-  "backupSaved": "Backup saved.",
-  "backupImported": "Backup imported. Local data was restored.",
-  "import": "Import",
-  "export": "Export",
   "noSessionData": "No session data yet.",
   "unknownActivity": "Unknown activity",
   "lastActive": "Last active {time}",
@@ -357,7 +347,5 @@
   "acceptNewKey": "Accept new key",
   "pausedNewKey": "The key changed, usually because the app was reinstalled. Messages and calls are paused until you accept the new key.",
   "signedInElsewhere": "Your account was signed in on another device. If that was not you, someone knows your password: sign in again and tell the server owner.",
-  "clockOutOfRange": "A message was not accepted: its date is out of range. Check the date and time on both phones.",
-  "restoreFromBackup": "Restore from backup",
-  "backupRestoredSignIn": "Backup restored. Now sign in with your account password."
+  "clockOutOfRange": "A message was not accepted: its date is out of range. Check the date and time on both phones."
 }

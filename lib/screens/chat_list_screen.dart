@@ -221,13 +221,6 @@ class _ChatListScreenState extends State<ChatListScreen>
     );
   }
 
-  Future<void> _showBackup() async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => const _BackupDialog(),
-    );
-  }
-
   Future<void> _showDevices() async {
     await _chat.requestSessions();
     if (!mounted) return;
@@ -325,8 +318,6 @@ class _ChatListScreenState extends State<ChatListScreen>
         unawaited(_reload());
       case 'privacy':
         unawaited(_editPrivacy());
-      case 'backup':
-        unawaited(_showBackup());
       case 'devices':
         unawaited(_showDevices());
       case 'diagnostics':
@@ -504,7 +495,6 @@ class _ChatListScreenState extends State<ChatListScreen>
               return [
                 item('refresh', Icons.refresh, l10n.refresh),
                 item('privacy', Icons.privacy_tip_outlined, l10n.privacy),
-                item('backup', Icons.backup_outlined, l10n.backup),
                 item('devices', Icons.devices_other, l10n.devices),
                 item(
                   'diagnostics',
@@ -618,7 +608,6 @@ class _ChatListScreenState extends State<ChatListScreen>
                             onAddContact: _showFindUser,
                             onReload: _reload,
                             onPrivacy: _editPrivacy,
-                            onBackup: _showBackup,
                             onDevices: _showDevices,
                             onDiagnostics: _showDiagnostics,
                             onAbout: _showAbout,
@@ -879,7 +868,6 @@ class _DesktopLeftHeader extends StatelessWidget {
   final VoidCallback onAddContact;
   final VoidCallback onReload;
   final VoidCallback onPrivacy;
-  final VoidCallback onBackup;
   final VoidCallback onDevices;
   final VoidCallback onDiagnostics;
   final VoidCallback onAbout;
@@ -893,7 +881,6 @@ class _DesktopLeftHeader extends StatelessWidget {
     required this.onAddContact,
     required this.onReload,
     required this.onPrivacy,
-    required this.onBackup,
     required this.onDevices,
     required this.onDiagnostics,
     required this.onAbout,
@@ -963,8 +950,6 @@ class _DesktopLeftHeader extends StatelessWidget {
                     switch (value) {
                       case 'privacy':
                         onPrivacy();
-                      case 'backup':
-                        onBackup();
                       case 'devices':
                         onDevices();
                       case 'diagnostics':
@@ -983,10 +968,6 @@ class _DesktopLeftHeader extends StatelessWidget {
                     PopupMenuItem(
                       value: 'privacy',
                       child: Text(context.l10n.privacy),
-                    ),
-                    PopupMenuItem(
-                      value: 'backup',
-                      child: Text(context.l10n.backup),
                     ),
                     PopupMenuItem(
                       value: 'devices',
@@ -1446,153 +1427,6 @@ class _LanguageDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.close),
-        ),
-      ],
-    );
-  }
-}
-
-class _BackupDialog extends StatefulWidget {
-  const _BackupDialog();
-
-  @override
-  State<_BackupDialog> createState() => _BackupDialogState();
-}
-
-class _BackupDialogState extends State<_BackupDialog> {
-  final _passphraseCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
-  bool _busy = false;
-  String? _message;
-  String? _error;
-
-  @override
-  void dispose() {
-    _passphraseCtrl.dispose();
-    _confirmCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _export() async {
-    final passwordsDoNotMatch = context.l10n.backupPasswordsDoNotMatch;
-    final exportCancelled = context.l10n.backupExportCancelled;
-    final backupSaved = context.l10n.backupSaved;
-    if (_passphraseCtrl.text != _confirmCtrl.text) {
-      setState(() {
-        _error = passwordsDoNotMatch;
-        _message = null;
-      });
-      return;
-    }
-    await _run(() async {
-      final path = await ChatService.instance
-          .exportEncryptedBackup(_passphraseCtrl.text);
-      return path == null ? exportCancelled : backupSaved;
-    });
-  }
-
-  Future<void> _import() async {
-    final backupImported = context.l10n.backupRestoredSignIn;
-    await _run(() async {
-      await ChatService.instance.importEncryptedBackup(_passphraseCtrl.text);
-      return backupImported;
-    });
-  }
-
-  Future<void> _run(Future<String> Function() action) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-      _message = null;
-    });
-    try {
-      final message = await action();
-      if (mounted) {
-        setState(() {
-          _message = message;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _error = context.localizedError(error);
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.backup),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.backupWarning),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _passphraseCtrl,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: l10n.backupPassword,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _confirmCtrl,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: l10n.confirmBackupPassword,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              if (_message != null) ...[
-                const SizedBox(height: 12),
-                Text(_message!),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(l10n.close),
-        ),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _import,
-          icon: const Icon(Icons.upload_file),
-          label: Text(l10n.import),
-        ),
-        FilledButton.icon(
-          onPressed: _busy ? null : _export,
-          icon: _busy
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.download),
-          label: Text(l10n.export),
         ),
       ],
     );

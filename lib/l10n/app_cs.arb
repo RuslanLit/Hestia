@@ -32,7 +32,6 @@
   "requests": "Žádosti",
   "addContact": "Přidat kontakt",
   "privacy": "Soukromí",
-  "backup": "Záloha",
   "devices": "Zařízení",
   "everyone": "Všichni",
   "message": "Zpráva",
@@ -132,15 +131,6 @@
   "unpin": "Odepnout",
   "archive": "Archivovat",
   "deleteForMe": "Smazat u mě",
-  "backupWarning": "Zálohy jsou šifrované lokálně. Heslo si bezpečně uložte: bez něj zálohu nelze obnovit.",
-  "backupPassword": "Heslo zálohy",
-  "confirmBackupPassword": "Potvrďte heslo pro export",
-  "backupPasswordsDoNotMatch": "Hesla zálohy se neshodují.",
-  "backupExportCancelled": "Export zálohy byl zrušen.",
-  "backupSaved": "Záloha uložena.",
-  "backupImported": "Záloha importována. Místní data byla obnovena.",
-  "import": "Importovat",
-  "export": "Exportovat",
   "noSessionData": "Zatím žádná data o relacích.",
   "unknownActivity": "Neznámá aktivita",
   "lastActive": "Poslední aktivita {time}",
@@ -322,7 +312,5 @@
   "acceptNewKey": "Přijmout nový klíč",
   "pausedNewKey": "Klíč se změnil, obvykle po přeinstalaci aplikace. Zprávy a hovory jsou pozastaveny, dokud nový klíč nepřijmete.",
   "signedInElsewhere": "Do vašeho účtu se někdo přihlásil na jiném zařízení. Pokud jste to nebyli vy, někdo zná vaše heslo: přihlaste se znovu a informujte vlastníka serveru.",
-  "clockOutOfRange": "Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech.",
-  "restoreFromBackup": "Obnovit ze zálohy",
-  "backupRestoredSignIn": "Záloha obnovena. Nyní se přihlaste heslem účtu."
+  "clockOutOfRange": "Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech."
 }

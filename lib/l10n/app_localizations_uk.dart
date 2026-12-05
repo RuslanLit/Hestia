@@ -152,9 +152,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get privacy => 'Приватність';
 
   @override
-  String get backup => 'Резервна копія';
-
-  @override
   String get devices => 'Пристрої';
 
   @override
@@ -283,36 +280,6 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Видалити у мене';
-
-  @override
-  String get backupWarning =>
-      'Резервні копії шифруються локально. Збережіть пароль: без нього відновлення неможливе.';
-
-  @override
-  String get backupPassword => 'Пароль резервної копії';
-
-  @override
-  String get confirmBackupPassword => 'Підтвердіть пароль для експорту';
-
-  @override
-  String get backupPasswordsDoNotMatch =>
-      'Паролі резервної копії не збігаються.';
-
-  @override
-  String get backupExportCancelled => 'Експорт резервної копії скасовано.';
-
-  @override
-  String get backupSaved => 'Резервну копію збережено.';
-
-  @override
-  String get backupImported =>
-      'Резервну копію імпортовано. Локальні дані відновлено.';
-
-  @override
-  String get import => 'Імпорт';
-
-  @override
-  String get export => 'Експорт';
 
   @override
   String get noSessionData => 'Даних про сесії поки немає.';
@@ -773,11 +740,4 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Повідомлення не прийнято: його дата поза допустимими межами. Перевірте дату й час на обох телефонах.';
-
-  @override
-  String get restoreFromBackup => 'Відновити з копії';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Копію відновлено. Тепер увійдіть із паролем облікового запису.';
 }

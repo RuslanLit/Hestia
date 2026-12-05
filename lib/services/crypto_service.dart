@@ -34,36 +34,6 @@ class CryptoService {
     return _publicKeyBase64!;
   }
 
-  Future<Map<String, String>> exportIdentityForBackup() async {
-    await _ensureIdentityKey();
-    final privateKey = await _readSecureWithMigration(_privateKeyPref);
-    final publicKey = await _readSecureWithMigration(_publicKeyPref);
-    if (privateKey == null || publicKey == null) {
-      throw StateError('Encryption identity is not available.');
-    }
-    return {
-      'privateKey': privateKey,
-      'publicKey': publicKey,
-    };
-  }
-
-  Future<void> importIdentityFromBackup(Map<String, dynamic> json) async {
-    final privateKey = json['privateKey'] as String?;
-    final publicKey = json['publicKey'] as String?;
-    if (privateKey == null ||
-        privateKey.isEmpty ||
-        publicKey == null ||
-        publicKey.isEmpty) {
-      throw StateError('Backup does not contain a valid encryption identity.');
-    }
-
-    await _writeSecure(_privateKeyPref, privateKey);
-    await _writeSecure(_publicKeyPref, publicKey);
-    _privateKey = null;
-    _publicKeyBase64 = null;
-    await _ensureIdentityKey();
-  }
-
   bool isEncryptedTextPayload(String value) => value.startsWith(_messagePrefix);
 
   String fingerprintForPublicKey(String publicKeyBase64) {
@@ -275,6 +245,13 @@ class CryptoService {
     }
   }
 
+  /// Drops the key held in memory, as a restart of the app does.
+  @visibleForTesting
+  void forgetCachedKey() {
+    _privateKey = null;
+    _publicKeyBase64 = null;
+  }
+
   Future<void> _ensureIdentityKey() async {
     if (_privateKey != null && _publicKeyBase64 != null) {
       return;
@@ -284,7 +261,15 @@ class CryptoService {
     final storedPublicKey = await _readSecureWithMigration(_publicKeyPref);
 
     if (storedPrivateKey != null && storedPublicKey != null) {
-      _privateKey = ECPrivateKey(_decodeBigInt(storedPrivateKey), _domain);
+      final BigInt secret;
+      try {
+        secret = _decodeBigInt(storedPrivateKey);
+      } on FormatException {
+        // A FormatException quotes its input, here the private key, and errors
+        // end up on screen and in logs.
+        throw StateError('Encryption identity is damaged.');
+      }
+      _privateKey = ECPrivateKey(secret, _domain);
       _publicKeyBase64 = storedPublicKey;
       return;
     }

@@ -152,9 +152,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacy => 'Privacy';
 
   @override
-  String get backup => 'Backup';
-
-  @override
   String get devices => 'Devices';
 
   @override
@@ -282,34 +279,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Delete for me';
-
-  @override
-  String get backupWarning =>
-      'Backups are encrypted locally. Keep the password safe: without it the backup cannot be restored.';
-
-  @override
-  String get backupPassword => 'Backup password';
-
-  @override
-  String get confirmBackupPassword => 'Confirm password for export';
-
-  @override
-  String get backupPasswordsDoNotMatch => 'Backup passwords do not match.';
-
-  @override
-  String get backupExportCancelled => 'Backup export cancelled.';
-
-  @override
-  String get backupSaved => 'Backup saved.';
-
-  @override
-  String get backupImported => 'Backup imported. Local data was restored.';
-
-  @override
-  String get import => 'Import';
-
-  @override
-  String get export => 'Export';
 
   @override
   String get noSessionData => 'No session data yet.';
@@ -769,11 +738,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'A message was not accepted: its date is out of range. Check the date and time on both phones.';
-
-  @override
-  String get restoreFromBackup => 'Restore from backup';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Backup restored. Now sign in with your account password.';
 }

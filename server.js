@@ -2277,7 +2277,7 @@ function auth(ws, msg) {
       });
     }
     // A token works only on the device it was issued to; moving to another
-    // one (a restored backup, a copied token) takes the password.
+    // one (a copied token) takes the password.
     if (String(msg.deviceId || '').trim() !== session.deviceId) {
       logWarn(`[auth] rejected reason=token_from_other_device userId=${shortId(user.id)}`);
       return send(ws, {

@@ -154,9 +154,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get privacy => 'Privacidad';
 
   @override
-  String get backup => 'Copia de seguridad';
-
-  @override
   String get devices => 'Dispositivos';
 
   @override
@@ -287,36 +284,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Eliminar para mí';
-
-  @override
-  String get backupWarning =>
-      'Las copias de seguridad se cifran localmente. Guarda bien la contraseña: sin ella no se puede restaurar la copia.';
-
-  @override
-  String get backupPassword => 'Contraseña de la copia';
-
-  @override
-  String get confirmBackupPassword => 'Confirma la contraseña de exportación';
-
-  @override
-  String get backupPasswordsDoNotMatch =>
-      'Las contraseñas de la copia no coinciden.';
-
-  @override
-  String get backupExportCancelled => 'Exportación de copia cancelada.';
-
-  @override
-  String get backupSaved => 'Copia de seguridad guardada.';
-
-  @override
-  String get backupImported =>
-      'Copia importada. Los datos locales se han restaurado.';
-
-  @override
-  String get import => 'Importar';
-
-  @override
-  String get export => 'Exportar';
 
   @override
   String get noSessionData => 'Aún no hay datos de sesión.';
@@ -782,11 +749,4 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos.';
-
-  @override
-  String get restoreFromBackup => 'Restaurar desde copia';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Copia restaurada. Ahora entra con la contraseña de tu cuenta.';
 }

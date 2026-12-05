@@ -404,7 +404,7 @@ test('one device per account: a new login ends the old session and its key', asy
     assert.strictEqual(stale.reply.type, 'session_revoked');
     assert.strictEqual(stale.reply.reason, 'new_login');
 
-    // The token on another device (a copied backup) is refused, with or
+    // A copied token on another device is refused, with or
     // without a device id, and the signed-in phone stays.
     const token = { type: 'auth', userId: second.reply.userId, authToken: second.reply.authToken, publicKey: keyB };
     for (const deviceId of ['phone-3', undefined]) {
@@ -415,7 +415,7 @@ test('one device per account: a new login ends the old session and its key', asy
     assert.strictEqual(same.reply.type, 'auth_ok');
     const list = await waitFor(same.client, (m) => m.type === 'sessions', 'sessions');
     assert.strictEqual(list.sessions.length, 1);
-    // Restored backup: the password signs in, with the key from the backup.
+    // Another device signs in with the password.
     const restored = await connect({ type: 'auth', ...account, publicKey: keyB, deviceId: 'phone-3' });
     assert.strictEqual(restored.reply.type, 'auth_ok');
     assert.strictEqual(restored.reply.publicKey, keyB);

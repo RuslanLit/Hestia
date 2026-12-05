@@ -42,24 +42,13 @@ class ReplayGuard {
     String id,
     int sentAt, {
     DateTime? now,
-  }) =>
-      import({'$senderUserId|$id': sentAt}, now: now);
-
-  Future<Map<String, int>> export() async =>
-      _read(await SharedPreferences.getInstance());
-
-  Future<void> import(Map<String, dynamic> entries, {DateTime? now}) async {
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final oldest =
         (now ?? DateTime.now()).millisecondsSinceEpoch - maxAge.inMilliseconds;
     final seen = _read(prefs);
-    for (final entry in entries.entries) {
-      final sentAt = entry.value;
-      if (sentAt is int) {
-        seen[entry.key] = sentAt;
-      }
-    }
-    seen.removeWhere((_, sentAt) => sentAt < oldest);
+    seen['$senderUserId|$id'] = sentAt;
+    seen.removeWhere((_, time) => time < oldest);
     await prefs.setString(_prefsKey, jsonEncode(seen));
   }
 

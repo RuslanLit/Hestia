@@ -63,6 +63,7 @@ void main() {
     // Entries too old to be accepted anyway are forgotten.
     await guard.record('u1', 'c', at(Duration.zero),
         now: now.add(const Duration(days: 9)));
-    expect(await guard.export(), isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('e2eSeenIds'), '{}');
   });
 }

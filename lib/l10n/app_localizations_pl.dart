@@ -152,9 +152,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get privacy => 'Prywatność';
 
   @override
-  String get backup => 'Kopia zapasowa';
-
-  @override
   String get devices => 'Urządzenia';
 
   @override
@@ -283,36 +280,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deleteForMe => 'Usuń u mnie';
-
-  @override
-  String get backupWarning =>
-      'Kopie zapasowe są szyfrowane lokalnie. Zachowaj hasło: bez niego nie da się przywrócić kopii.';
-
-  @override
-  String get backupPassword => 'Hasło kopii zapasowej';
-
-  @override
-  String get confirmBackupPassword => 'Potwierdź hasło eksportu';
-
-  @override
-  String get backupPasswordsDoNotMatch =>
-      'Hasła kopii zapasowej nie są zgodne.';
-
-  @override
-  String get backupExportCancelled => 'Eksport kopii zapasowej anulowany.';
-
-  @override
-  String get backupSaved => 'Kopia zapasowa zapisana.';
-
-  @override
-  String get backupImported =>
-      'Kopia zapasowa zaimportowana. Dane lokalne zostały przywrócone.';
-
-  @override
-  String get import => 'Importuj';
-
-  @override
-  String get export => 'Eksportuj';
 
   @override
   String get noSessionData => 'Brak danych sesji.';
@@ -779,11 +746,4 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get clockOutOfRange =>
       'Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.';
-
-  @override
-  String get restoreFromBackup => 'Przywróć z kopii';
-
-  @override
-  String get backupRestoredSignIn =>
-      'Kopia przywrócona. Teraz zaloguj się hasłem konta.';
 }

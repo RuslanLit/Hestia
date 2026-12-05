@@ -11,14 +11,10 @@ class LoginScreen extends StatefulWidget {
   ) onRegister;
   final bool initialRegisterMode;
 
-  /// Restores a backup file; returns the nickname of its account.
-  final Future<String> Function(String passphrase) onRestore;
-
   const LoginScreen({
     super.key,
     required this.onLogin,
     required this.onRegister,
-    required this.onRestore,
     this.initialRegisterMode = false,
   });
 
@@ -33,7 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _serverCtrl = TextEditingController(text: AppConfig.serverInput);
   bool _busy = false;
   String? _error;
-  String? _notice;
   late bool _registerMode;
   bool _obscurePassword = true;
   bool _showServer = false;
@@ -87,43 +82,6 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _error = context.localizedError(e);
       });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _restore() async {
-    final passphrase = await showDialog<String>(
-      context: context,
-      builder: (_) => const _RestorePassphraseDialog(),
-    );
-    if (passphrase == null || !mounted) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-      _notice = null;
-    });
-    try {
-      final nickname = await widget.onRestore(passphrase);
-      if (mounted) {
-        setState(() {
-          _nicknameCtrl.text = nickname;
-          _serverCtrl.text = AppConfig.serverInput;
-          _notice = context.l10n.backupRestoredSignIn;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = context.localizedError(e);
-        });
-      }
     } finally {
       if (mounted) {
         setState(() {
@@ -296,10 +254,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               textAlign: TextAlign.center,
                             ),
                           ],
-                          if (_notice != null) ...[
-                            const SizedBox(height: 10),
-                            Text(_notice!, textAlign: TextAlign.center),
-                          ],
                           const SizedBox(height: 20),
                           SizedBox(
                             width: double.infinity,
@@ -320,14 +274,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                             ),
                           ),
-                          if (!_registerMode) ...[
-                            const SizedBox(height: 8),
-                            TextButton.icon(
-                              onPressed: _busy ? null : _restore,
-                              icon: const Icon(Icons.upload_file),
-                              label: Text(l10n.restoreFromBackup),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -338,52 +284,6 @@ class _LoginScreenState extends State<LoginScreen> {
           },
         ),
       ),
-    );
-  }
-}
-
-class _RestorePassphraseDialog extends StatefulWidget {
-  const _RestorePassphraseDialog();
-
-  @override
-  State<_RestorePassphraseDialog> createState() =>
-      _RestorePassphraseDialogState();
-}
-
-class _RestorePassphraseDialogState extends State<_RestorePassphraseDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.restoreFromBackup),
-      content: TextField(
-        controller: _controller,
-        obscureText: true,
-        autofocus: true,
-        decoration: InputDecoration(
-          labelText: l10n.backupPassword,
-          border: const OutlineInputBorder(),
-        ),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(l10n.import),
-        ),
-      ],
     );
   }
 }

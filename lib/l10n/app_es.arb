@@ -32,7 +32,6 @@
   "requests": "Solicitudes",
   "addContact": "Añadir contacto",
   "privacy": "Privacidad",
-  "backup": "Copia de seguridad",
   "devices": "Dispositivos",
   "everyone": "Todos",
   "message": "Mensaje",
@@ -132,15 +131,6 @@
   "unpin": "Desfijar",
   "archive": "Archivar",
   "deleteForMe": "Eliminar para mí",
-  "backupWarning": "Las copias de seguridad se cifran localmente. Guarda bien la contraseña: sin ella no se puede restaurar la copia.",
-  "backupPassword": "Contraseña de la copia",
-  "confirmBackupPassword": "Confirma la contraseña de exportación",
-  "backupPasswordsDoNotMatch": "Las contraseñas de la copia no coinciden.",
-  "backupExportCancelled": "Exportación de copia cancelada.",
-  "backupSaved": "Copia de seguridad guardada.",
-  "backupImported": "Copia importada. Los datos locales se han restaurado.",
-  "import": "Importar",
-  "export": "Exportar",
   "noSessionData": "Aún no hay datos de sesión.",
   "unknownActivity": "Actividad desconocida",
   "lastActive": "Última actividad {time}",
@@ -322,7 +312,5 @@
   "acceptNewKey": "Aceptar nueva clave",
   "pausedNewKey": "La clave cambió, normalmente porque se reinstaló la aplicación. Los mensajes y llamadas están en pausa hasta que aceptes la nueva clave.",
   "signedInElsewhere": "Se inició sesión en tu cuenta desde otro dispositivo. Si no fuiste tú, alguien conoce tu contraseña: vuelve a entrar y avisa al dueño del servidor.",
-  "clockOutOfRange": "No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos.",
-  "restoreFromBackup": "Restaurar desde copia",
-  "backupRestoredSignIn": "Copia restaurada. Ahora entra con la contraseña de tu cuenta."
+  "clockOutOfRange": "No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos."
 }
