@@ -154,6 +154,26 @@ the home Wi-Fi `https://hestiachat.site` does not open.
 
 Run `npm ci` and the module build again if `package-lock.json` changed.
 
+## Phones with restricted Google services
+
+If a firewall (for example a Magisk module) blocks HTTPS of Google Play
+services and leaves only the push port (TCP 5228) open, the app cannot get an
+FCM token: logcat shows `fcm token unavailable ... SERVICE_NOT_AVAILABLE` and
+the server has no push token for the account, so nothing arrives while the app
+is closed. A token the app already has stays in use with the firewall on.
+
+A new token is needed, for example, after reinstalling the app or clearing its
+data. To get one:
+
+1. Disable the firewall module and reboot the phone (the rules stay until the
+   reboot).
+2. Open Hestia, log in if asked, and keep it on screen for a minute.
+3. Enable the module again and reboot.
+
+Check: send a message to the phone while Hestia is closed. On the server a
+refused push is logged as `[push] send failed for USERID/DEVICE`; successful
+ones are not logged at the default log level.
+
 ## TODO
 
 Backups and restore, final check from mobile
