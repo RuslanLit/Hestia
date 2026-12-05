@@ -1449,7 +1449,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteIntro.
   ///
   /// In en, this message translates to:
-  /// **'Each code registers one new account and works for 7 days.'**
+  /// **'Each code registers one new account and works for 3 days.'**
   String get inviteIntro;
 
   /// No description provided for @inviteCreate.

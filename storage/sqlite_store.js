@@ -703,9 +703,8 @@ class SQLiteStore {
   }
 }
 
-// Codes made on the server (invite.js) and codes made in the app.
+// The same for codes made on the server (invite.js) and in the app.
 const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
-const APP_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // no 0/O and 1/I, the code is typed by hand
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INVITE_LENGTH = 8;
@@ -717,13 +716,13 @@ function normalizeInviteCode(value) {
 
 SQLiteStore.prototype.createInvite = function createInvite(
   now = Date.now(),
-  { createdBy = null, ttlMs = INVITE_TTL_MS } = {},
+  { createdBy = null } = {},
 ) {
   const code = Array.from(
     { length: INVITE_LENGTH },
     () => INVITE_ALPHABET[crypto.randomInt(INVITE_ALPHABET.length)],
   ).join('');
-  const expiresAt = now + ttlMs;
+  const expiresAt = now + INVITE_TTL_MS;
   this.db.prepare(
     'INSERT INTO invites (code, createdAt, expiresAt, createdBy) VALUES (?, ?, ?, ?)',
   ).run(code, now, expiresAt, createdBy);
@@ -787,5 +786,4 @@ function createSQLiteStore(filePath) {
 module.exports = {
   SQLiteStore,
   createSQLiteStore,
-  APP_INVITE_TTL_MS,
 };

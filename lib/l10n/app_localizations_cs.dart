@@ -745,7 +745,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get invite => 'Pozvat';
 
   @override
-  String get inviteIntro => 'Každý kód vytvoří jeden nový účet a platí 7 dní.';
+  String get inviteIntro => 'Každý kód vytvoří jeden nový účet a platí 3 dny.';
 
   @override
   String get inviteCreate => 'Vytvořit kód';

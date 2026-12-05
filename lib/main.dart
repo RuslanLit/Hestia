@@ -280,6 +280,7 @@ class _HestiaAppState extends State<HestiaApp> with WidgetsBindingObserver {
       state == AppLifecycleState.resumed ? 'foreground' : 'background',
     );
     if (state == AppLifecycleState.resumed) {
+      unawaited(FirebasePushService.instance.ensureToken());
       unawaited(_drainPendingPushActions());
       // The connection may have dropped while the app was in the background.
       // setAppInBackground(false) reconnects right away if it is needed.

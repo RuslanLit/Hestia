@@ -75,13 +75,13 @@ recipient, 5 GiB for the server. Registration is invite-only.
     ssh phone '~/hestia/invite.sh list'       # unused, not expired
     ssh phone '~/hestia/invite.sh del XXXX-XXXX'
 
-A code creates one account. Codes made this way are valid for 3 days. Codes
-live in the server database; nothing is restarted. Deleting a code does not touch accounts. The
+A code creates one account and is valid for 3 days. Codes live in the server
+database; nothing is restarted. Deleting a code does not touch accounts. The
 user types it in the app on the registration screen (case, spaces and dashes do
 not matter).
 
-The app has its own "Invite" screen: each account creates codes valid for 7
-days, at most 5 active at a time, and sees and revokes only its own. An
+The app has its own "Invite" screen: each account creates codes (also valid
+for 3 days), at most 5 active at a time, and sees and revokes only its own. An
 administrator has no limit. Only the server can make one:
 
     ssh phone 'cd ~/hestia/app && node scripts/admin.js add NICKNAME'   # remove, list

@@ -8,7 +8,7 @@ const path = require('path');
 const http = require('http');
 const net = require('net');
 const crypto = require('crypto');
-const { createSQLiteStore, APP_INVITE_TTL_MS } = require('./storage/sqlite_store');
+const { createSQLiteStore } = require('./storage/sqlite_store');
 
 const uuidv4 = () => crypto.randomUUID();
 
@@ -2452,7 +2452,7 @@ function createUserInvite(ws) {
     send(ws, { type: 'invite_error', reason: 'limit' });
     return sendInvites(ws);
   }
-  store.createInvite(Date.now(), { createdBy: ws.userId, ttlMs: APP_INVITE_TTL_MS });
+  store.createInvite(Date.now(), { createdBy: ws.userId });
   return sendInvites(ws);
 }
 

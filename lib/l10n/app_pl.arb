@@ -314,7 +314,7 @@
   "signedInElsewhere": "Zalogowano się na Twoje konto na innym urządzeniu. Jeśli to nie Ty, ktoś zna Twoje hasło: zaloguj się ponownie i powiadom właściciela serwera.",
   "clockOutOfRange": "Wiadomość nie została przyjęta: jej data jest poza zakresem. Sprawdź datę i godzinę na obu telefonach.",
   "invite": "Zaproś",
-  "inviteIntro": "Każdy kod pozwala założyć jedno nowe konto i jest ważny 7 dni.",
+  "inviteIntro": "Każdy kod pozwala założyć jedno nowe konto i jest ważny 3 dni.",
   "inviteCreate": "Utwórz kod",
   "inviteShare": "Udostępnij",
   "inviteValidUntil": "Ważny do {date}",

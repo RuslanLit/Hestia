@@ -746,7 +746,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get inviteIntro =>
-      'Кожен код створює один новий обліковий запис і діє 7 днів.';
+      'Кожен код створює один новий обліковий запис і діє 3 дні.';
 
   @override
   String get inviteCreate => 'Створити код';

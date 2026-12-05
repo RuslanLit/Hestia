@@ -314,7 +314,7 @@
   "signedInElsewhere": "Do vašeho účtu se někdo přihlásil na jiném zařízení. Pokud jste to nebyli vy, někdo zná vaše heslo: přihlaste se znovu a informujte vlastníka serveru.",
   "clockOutOfRange": "Zpráva nebyla přijata: její datum je mimo rozsah. Zkontrolujte datum a čas na obou telefonech.",
   "invite": "Pozvat",
-  "inviteIntro": "Každý kód vytvoří jeden nový účet a platí 7 dní.",
+  "inviteIntro": "Každý kód vytvoří jeden nový účet a platí 3 dny.",
   "inviteCreate": "Vytvořit kód",
   "inviteShare": "Sdílet",
   "inviteValidUntil": "Platí do {date}",

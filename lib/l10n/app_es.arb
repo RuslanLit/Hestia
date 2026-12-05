@@ -314,7 +314,7 @@
   "signedInElsewhere": "Se inició sesión en tu cuenta desde otro dispositivo. Si no fuiste tú, alguien conoce tu contraseña: vuelve a entrar y avisa al dueño del servidor.",
   "clockOutOfRange": "No se aceptó un mensaje: su fecha está fuera de rango. Comprueba la fecha y la hora en ambos teléfonos.",
   "invite": "Invitar",
-  "inviteIntro": "Cada código crea una cuenta nueva y es válido durante 7 días.",
+  "inviteIntro": "Cada código crea una cuenta nueva y es válido durante 3 días.",
   "inviteCreate": "Crear código",
   "inviteShare": "Compartir",
   "inviteValidUntil": "Válido hasta el {date}",

@@ -744,7 +744,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inviteIntro =>
-      'Each code registers one new account and works for 7 days.';
+      'Each code registers one new account and works for 3 days.';
 
   @override
   String get inviteCreate => 'Create code';

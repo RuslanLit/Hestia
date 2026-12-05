@@ -18,6 +18,7 @@ import 'background_call_reject.dart';
 import 'call_action_bridge.dart';
 import 'locale_service.dart';
 import 'storage_service.dart';
+import 'token_retry.dart';
 
 enum PushProvider {
   fcm,
@@ -198,6 +199,18 @@ class FirebasePushService implements PushService {
       FlutterLocalNotificationsPlugin();
 
   String? _token;
+  late final TokenRetry _tokenRetry = TokenRetry(
+    fetch: () => FirebaseMessaging.instance.getToken(),
+    onToken: (token) {
+      _token = token;
+      AuthDiagnostics.event('fcm token received');
+      onTokenRefresh?.call(token);
+    },
+    // Logged in release builds too: without a token there is no push.
+    onFailure: (attempt, reason) => AuthDiagnostics.event(
+      'fcm token unavailable attempt=$attempt reason=$reason',
+    ),
+  );
   String _appVersion = '';
   bool _initialized = false;
   StreamSubscription<String>? _tokenRefreshSub;
@@ -242,17 +255,7 @@ class FirebasePushService implements PushService {
         await _storePendingAction(launchAction);
       }
 
-      try {
-        final token = await FirebaseMessaging.instance.getToken();
-        if (token == null || token.isEmpty) {
-          _log('FCM token unavailable.');
-        } else {
-          _token = token;
-          _log('FCM token received.');
-        }
-      } catch (error) {
-        _log('FCM token fetch failed: $error');
-      }
+      await _tokenRetry.retryNow();
 
       await _tokenRefreshSub?.cancel();
       _tokenRefreshSub =
@@ -261,6 +264,7 @@ class FirebasePushService implements PushService {
         if (trimmed.isEmpty) {
           return;
         }
+        _tokenRetry.stop();
         _token = trimmed;
         _log('FCM token refreshed.');
         onTokenRefresh?.call(trimmed);
@@ -282,6 +286,15 @@ class FirebasePushService implements PushService {
       _token = null;
       _log('Firebase push unavailable: $error');
     }
+  }
+
+  /// Asks again right away if there is still no token. Called when the server
+  /// connection is back and when the app returns to the screen.
+  Future<void> ensureToken() async {
+    if (!_initialized || !_isAndroid || (_token?.isNotEmpty ?? false)) {
+      return;
+    }
+    await _tokenRetry.retryNow();
   }
 
   @override

@@ -349,7 +349,7 @@
   "signedInElsewhere": "Your account was signed in on another device. If that was not you, someone knows your password: sign in again and tell the server owner.",
   "clockOutOfRange": "A message was not accepted: its date is out of range. Check the date and time on both phones.",
   "invite": "Invite",
-  "inviteIntro": "Each code registers one new account and works for 7 days.",
+  "inviteIntro": "Each code registers one new account and works for 3 days.",
   "inviteCreate": "Create code",
   "inviteShare": "Share",
   "inviteValidUntil": "Valid until {date}",

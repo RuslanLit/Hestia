@@ -755,7 +755,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inviteIntro =>
-      'Cada código crea una cuenta nueva y es válido durante 7 días.';
+      'Cada código crea una cuenta nueva y es válido durante 3 días.';
 
   @override
   String get inviteCreate => 'Crear código';

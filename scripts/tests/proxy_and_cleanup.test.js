@@ -338,7 +338,7 @@ test('app invites: limit, own codes only, one account each, admin has no limit',
     for (let i = 0; i < 5; i += 1) mine = await ask(owner, { type: 'create_invite' });
     assert.strictEqual(mine.invites.length, 5);
     const days = (mine.invites[0].expiresAt - Date.now()) / 86400000;
-    assert.ok(days > 6.99 && days <= 7, `valid 7 days, got ${days}`);
+    assert.ok(days > 2.99 && days <= 3, `valid 3 days, got ${days}`);
     mine = await ask(owner, { type: 'create_invite' });
     assert.strictEqual(mine.invites.length, 5, 'sixth refused');
     assert.ok(owner.received.some((m) => m.type === 'invite_error' && m.reason === 'limit'));

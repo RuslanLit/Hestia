@@ -747,7 +747,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get inviteIntro =>
-      'Каждый код создаёт один новый аккаунт и действует 7 дней.';
+      'Каждый код создаёт один новый аккаунт и действует 3 дня.';
 
   @override
   String get inviteCreate => 'Создать код';

@@ -1617,6 +1617,8 @@ class ChatService extends ChangeNotifier {
         _logConnection('auth_ok received userId=${_shortId(user.userId)}');
         AuthDiagnostics.event('auth_ok received');
         _sendClientAppState();
+        // The network is back: do not wait for the next token retry.
+        unawaited(FirebasePushService.instance.ensureToken());
         if (_authCompleter != null && !_authCompleter!.isCompleted) {
           _authCompleter!.complete(user);
           _authCompleter = null;
